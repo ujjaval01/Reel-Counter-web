@@ -1,8 +1,9 @@
 name: Deploy to GitHub Pages
 
+# Disabled automatic push deploys to GitHub Pages because this app relies on
+# Vercel Serverless Functions (/api/*) which are not supported on static GitHub Pages.
 on:
-  push:
-    branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: read

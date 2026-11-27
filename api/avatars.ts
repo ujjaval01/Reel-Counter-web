@@ -1,6 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'http';
-import fs from 'fs';
-import path from 'path';
 
 export interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;

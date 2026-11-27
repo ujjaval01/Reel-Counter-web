@@ -173,54 +173,55 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const usersCol = await getUsersCol(db);
     const istToday = getIstDateString();
 
-    let snap;
+    let docsList: any[] = [];
     let sortField = 'totalReels';
 
     if (timeframe === 'today') {
       sortField = 'todayReels';
-      // Query by todayReels
+      // Query strictly by todayDate == istToday so stale yesterday counts never appear
       try {
-        snap = await db
+        const snap = await db
           .collection(usersCol)
           .where('todayDate', '==', istToday)
           .orderBy('todayReels', 'desc')
-          .limit(limit + 5)
+          .limit(limit + 10)
           .get();
-        
-        // If todayDate match has fewer than 3 docs, fallback to general todayReels order
-        if (snap.empty || snap.size < 3) {
-          snap = await db
-            .collection(usersCol)
-            .orderBy('todayReels', 'desc')
-            .limit(limit + 5)
-            .get();
-        }
+        docsList = snap.docs;
       } catch {
-        snap = await db
+        // Fallback if composite index (todayDate + todayReels) is not created yet:
+        // still filter strictly by todayDate == istToday and sort in memory
+        const snap = await db
           .collection(usersCol)
-          .orderBy('todayReels', 'desc')
-          .limit(limit + 5)
+          .where('todayDate', '==', istToday)
+          .limit(150)
           .get();
+        docsList = [...snap.docs].sort(
+          (a, b) => (Number(b.data()?.todayReels) || 0) - (Number(a.data()?.todayReels) || 0)
+        );
       }
     } else {
       // Global (All-Time)
       sortField = 'totalReels';
-      snap = await db
+      const snap = await db
         .collection(usersCol)
         .orderBy('totalReels', 'desc')
-        .limit(limit + 5)
+        .limit(limit + 10)
         .get();
+      docsList = snap.docs;
     }
 
     const leaderboard: any[] = [];
     let rank = 1;
 
-    snap.forEach((doc) => {
-      if (leaderboard.length >= limit) return;
+    for (const doc of docsList) {
+      if (leaderboard.length >= limit) break;
       const d = doc.data();
 
       // Respect admin moderation: skip hidden, banned, or purged accounts
-      if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) return;
+      if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) continue;
+
+      const reelsCount = Number(d[sortField]) || 0;
+      if (timeframe === 'today' && reelsCount <= 0) continue;
 
       const ig = Number(d.instagramTotal) || 0;
       const yt = Number(d.youtubeTotal) || 0;
@@ -233,7 +234,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (fb > maxCount) { primaryPlatform = 'Facebook'; maxCount = fb; }
       if (sc > maxCount) { primaryPlatform = 'Snapchat'; }
 
-      const reelsCount = Number(d[sortField]) || 0;
       const avatarInfo = sanitizeAvatar(d);
 
       leaderboard.push({
@@ -251,7 +251,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         primaryPlatform,
         isAnonymous: Boolean(d.isAnonymous ?? !d.googlePhotoUrl),
       });
-    });
+    }
 
     return res.status(200).json({
       success: true,

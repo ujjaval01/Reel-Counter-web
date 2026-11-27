@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import crypto from 'crypto';
+import { initializeApp, cert, getApps, type App } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 
 interface VercelRequest extends IncomingMessage {
   query: Record<string, string | string[]>;
@@ -36,6 +38,14 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
+function getClientIp(req: VercelRequest): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return (req.headers['x-real-ip'] as string)?.trim() || 'unknown';
+}
+
 function sanitizeText(str: string, maxLength: number): string {
   if (!str) return '';
   return String(str)
@@ -50,6 +60,47 @@ function isValidEmail(email: string): boolean {
   return emailRegex.test(email.trim()) && email.length <= 150;
 }
 
+function getFirebaseAdmin(): App {
+  const apps = getApps();
+  if (apps.length > 0 && apps[0]) {
+    return apps[0];
+  }
+
+  const projectId = process.env.FIREBASE_PROJECT_ID;
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+  let privateKey = process.env.FIREBASE_PRIVATE_KEY;
+
+  if (!projectId || !clientEmail || !privateKey) {
+    throw new Error('Server database configuration is incomplete.');
+  }
+
+  privateKey = privateKey.trim();
+  if (
+    (privateKey.startsWith('"') && privateKey.endsWith('"')) ||
+    (privateKey.startsWith("'") && privateKey.endsWith("'"))
+  ) {
+    privateKey = privateKey.slice(1, -1);
+  }
+  privateKey = privateKey.replace(/\\n/g, '\n');
+
+  return initializeApp({
+    credential: cert({
+      projectId,
+      clientEmail,
+      privateKey,
+    }),
+  });
+}
+
+const DELETION_SCOPE = [
+  'Firebase Authentication Account',
+  'Firestore User Profile & Metrics',
+  'Daily Reel Tracking History',
+  'Multiplayer Battle Records (Anonymized)',
+  'Community Leaderboard Standings',
+  'Cloud-Synced User Goals & Preferences',
+];
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // CORS Headers
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -60,7 +111,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(204).end();
   }
 
-  const clientIp = (req.headers['x-forwarded-for'] as string) || req.headers['x-real-ip'] || 'unknown';
+  const clientIp = getClientIp(req);
 
   // Apply rate limiting
   if (!checkRateLimit(clientIp)) {
@@ -84,55 +135,56 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const normalizedId = requestId.toUpperCase().trim();
 
-    // Check if Firestore environment is configured
-    const projectId = process.env.FIREBASE_PROJECT_ID;
-    const apiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY;
-    if (projectId && apiKey) {
-      try {
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/account_deletion_requests/${normalizedId}`;
-        const response = await fetch(firestoreUrl);
-        if (response.ok) {
-          const doc = await response.json();
-          const fields = doc.fields || {};
-          return res.status(200).json({
-            success: true,
-            requestId: normalizedId,
-            status: fields.status?.stringValue || 'Pending',
-            createdAt: fields.createdAt?.stringValue || new Date().toISOString(),
-            verificationStatus: fields.verified?.booleanValue ? 'Verified' : 'Pending Ownership Verification',
-            deletionScope: [
-              'Firebase Authentication Account',
-              'Firestore User Profile & Metrics',
-              'Daily Reel Tracking History',
-              'Multiplayer Battle Records (Anonymized)',
-              'Community Leaderboard Standings',
-            ],
-          });
-        }
-      } catch (err) {
-        console.error('Error fetching Firestore deletion request:', err);
-      }
-    }
+    try {
+      const adminApp = getFirebaseAdmin();
+      const db = getFirestore(adminApp);
+      const doc = await db.collection('account_deletion_requests').doc(normalizedId).get();
 
-    // Default status response if backend is awaiting manual verification
-    return res.status(200).json({
-      success: true,
-      requestId: normalizedId,
-      status: 'Pending',
-      step: 1,
-      stepLabel: 'Pending Identity Verification',
-      message: 'Request is recorded. Awaiting confirmation from registered email address.',
-      createdAt: new Date().toISOString(),
-      estimatedCompletionDays: 30,
-      deletionScope: [
-        'Firebase Authentication Account',
-        'Firestore User Profile & Metrics',
-        'Daily Reel Tracking History',
-        'Multiplayer Battle Records (Anonymized)',
-        'Community Leaderboard Standings',
-        'Cloud-Synced User Goals & Preferences',
-      ],
-    });
+      if (!doc.exists) {
+        return res.status(404).json({
+          success: false,
+          error: `No deletion request found for ID ${normalizedId}. Please double-check your Request ID.`,
+        });
+      }
+
+      const d = doc.data() || {};
+      const status = d.status || 'Pending';
+      const step = status === 'Completed' ? 4 : status === 'Processing' ? 3 : 2;
+      const stepLabel =
+        status === 'Completed'
+          ? 'Account & Data Deleted'
+          : status === 'Rejected'
+          ? 'Request Rejected'
+          : status === 'Processing'
+          ? 'Deletion In Progress'
+          : d.verified
+          ? 'Verified — Queued for Deletion'
+          : 'Pending Identity Verification';
+
+      return res.status(200).json({
+        success: true,
+        requestId: normalizedId,
+        status,
+        step,
+        stepLabel,
+        createdAt: d.createdAt || null,
+        processedAt: d.processedAt || null,
+        verificationStatus: d.verified ? 'Verified' : 'Pending Ownership Verification',
+        message:
+          status === 'Completed'
+            ? 'Your account and associated personal data have been permanently deleted.'
+            : status === 'Rejected'
+            ? 'This deletion request was rejected or cancelled.'
+            : 'Request is recorded. Awaiting confirmation from the registered email address.',
+        deletionScope: DELETION_SCOPE,
+      });
+    } catch (err: any) {
+      console.error('Error fetching Firestore deletion request:', err);
+      return res.status(500).json({
+        success: false,
+        error: 'Unable to check deletion request status right now. Please try again later.',
+      });
+    }
   }
 
   // POST: Submit New Deletion Request
@@ -141,7 +193,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (typeof body === 'string') {
       try {
         body = JSON.parse(body);
-      } catch (e) {
+      } catch {
         return res.status(400).json({ success: false, error: 'Malformed JSON payload.' });
       }
     }
@@ -154,7 +206,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Honeypot anti-spam check (hidden field should be empty)
     if (honeypot && String(honeypot).trim().length > 0) {
-      // Silently accept bot submission to prevent bot retries
       return res.status(200).json({
         success: true,
         requestId: 'RC-DEL-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
@@ -186,7 +237,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Generate unique Request ID
     const randomHex = crypto.randomBytes(4).toString('hex').toUpperCase();
     const requestId = `RC-DEL-${randomHex.slice(0, 4)}-${randomHex.slice(4, 8)}`;
     const verificationToken = crypto.randomBytes(16).toString('hex');
@@ -201,75 +251,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       googleEmail: googleEmail ? googleEmail.trim().toLowerCase() : null,
       reason: sanitizedReason,
       comments: sanitizedComments,
-      status: 'Pending', // Pending | Processing | Completed | Rejected
+      status: 'Pending',
       verificationRequired: true,
       verified: false,
       verificationToken,
       createdAt: nowIso,
       clientIpHash: crypto.createHash('sha256').update(clientIp).digest('hex').slice(0, 16),
-      deletionScope: [
-        'Firebase Authentication Account',
-        'Firestore User Profile & Metrics',
-        'Daily Reel Tracking History',
-        'Multiplayer Battle Records (Anonymized)',
-        'Community Leaderboard Standings',
-        'Cloud-Synced User Goals & Preferences',
-      ],
+      deletionScope: DELETION_SCOPE,
     };
 
-    // Attempt to store in Firebase Firestore if configured via environment variables
-    const projectId = process.env.FIREBASE_PROJECT_ID;
-    const apiKey = process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY;
+    try {
+      const adminApp = getFirebaseAdmin();
+      const db = getFirestore(adminApp);
+      await db.collection('account_deletion_requests').doc(requestId).set(deletionRecord);
 
-    let storedInFirestore = false;
-    if (projectId && apiKey) {
-      try {
-        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/account_deletion_requests?documentId=${requestId}&key=${apiKey}`;
-        const firestoreDoc = {
-          fields: {
-            requestId: { stringValue: deletionRecord.requestId },
-            email: { stringValue: deletionRecord.email },
-            googleEmail: deletionRecord.googleEmail ? { stringValue: deletionRecord.googleEmail } : { nullValue: null },
-            reason: { stringValue: deletionRecord.reason },
-            comments: { stringValue: deletionRecord.comments },
-            status: { stringValue: deletionRecord.status },
-            verified: { booleanValue: deletionRecord.verified },
-            verificationToken: { stringValue: deletionRecord.verificationToken },
-            createdAt: { stringValue: deletionRecord.createdAt },
-          },
-        };
+      console.log(`[DELETION_REQUEST_RECORDED] RequestID: ${requestId}, Email: ${deletionRecord.email}`);
 
-        const fbRes = await fetch(firestoreUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(firestoreDoc),
-        });
-
-        if (fbRes.ok) {
-          storedInFirestore = true;
-        } else {
-          console.warn('Firestore response not ok:', await fbRes.text());
-        }
-      } catch (err) {
-        console.error('Failed to write deletion request to Firestore:', err);
-      }
+      return res.status(201).json({
+        success: true,
+        requestId,
+        status: 'Pending',
+        storedInDatabase: true,
+        createdAt: nowIso,
+        message: 'Your deletion request has been recorded. For account security, identity verification is required.',
+        verificationEmail: 'sainiujvl@gmail.com',
+        verificationInstructions:
+          'To protect your account from unauthorized deletion, please send a brief confirmation email from your registered address to sainiujvl@gmail.com including your Request ID.',
+        expectedProcessingDays: 30,
+      });
+    } catch (err: any) {
+      console.error('Failed to write deletion request to Firestore:', err);
+      return res.status(500).json({
+        success: false,
+        error: 'Unable to record deletion request on the server. Please try again or email sainiujvl@gmail.com directly.',
+      });
     }
-
-    console.log(`[DELETION_REQUEST_RECORDED] RequestID: ${requestId}, Email: ${deletionRecord.email}, StoredInFirestore: ${storedInFirestore}`);
-
-    return res.status(201).json({
-      success: true,
-      requestId,
-      status: 'Pending',
-      storedInDatabase: storedInFirestore,
-      createdAt: nowIso,
-      message: 'Your deletion request has been recorded. For account security, identity verification is required.',
-      verificationEmail: 'sainiujvl@gmail.com',
-      verificationInstructions: 'To protect your account from unauthorized deletion, please send a brief confirmation email from your registered address to sainiujvl@gmail.com including your Request ID.',
-      expectedProcessingDays: 30,
-    });
   }
 
   return res.status(405).json({ success: false, error: 'Method not allowed.' });
 }
-

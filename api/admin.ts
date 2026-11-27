@@ -240,7 +240,7 @@ async function logAndNotifyUnauthorizedAttempt(
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: 'ReelCounter Security <security@resend.dev>',
+          from: process.env.RESEND_FROM_EMAIL || 'ReelCounter Security <onboarding@resend.dev>',
           to: [alertEmail],
           subject: `🚨 Security Alert: Unauthorized Admin Login Attempt (${email})`,
           html: `
@@ -266,11 +266,37 @@ async function logAndNotifyUnauthorizedAttempt(
   }
 }
 
+function getClientIp(req: VercelRequest): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return (req.headers['x-real-ip'] as string)?.trim() || 'unknown';
+}
+
+function setAdminCorsHeaders(req: VercelRequest, res: VercelResponse) {
+  const origin = req.headers.origin || '';
+  const isAllowedOrigin =
+    origin === 'https://reelcounter.vercel.app' ||
+    origin.startsWith('http://localhost:') ||
+    origin.startsWith('http://127.0.0.1:') ||
+    /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+
+  if (isAllowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', 'https://reelcounter.vercel.app');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+}
+
 async function authenticateAdmin(
   req: VercelRequest,
   res: VercelResponse
 ): Promise<{ adminApp: App; decodedToken: DecodedIdToken; db: Firestore } | null> {
-  const clientIp = (req.headers['x-forwarded-for'] as string) || req.headers['x-real-ip'] || 'unknown';
+  const clientIp = getClientIp(req);
   if (!checkRateLimit(clientIp)) {
     res.status(429).json({
       success: false,
@@ -336,10 +362,8 @@ async function getUsersCol(db: Firestore): Promise<string> {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  // Restricted CORS Headers
+  setAdminCorsHeaders(req, res);
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
@@ -352,28 +376,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const lastPart = urlParts[urlParts.length - 1];
   const route = rawRoute || (lastPart && lastPart !== 'admin' && lastPart !== '[route]' ? lastPart : 'overview');
 
-  // Diagnostic Test endpoint (does not require Bearer token)
-  if (route === 'test' || route === 'diagnostics') {
-    const pk = process.env.FIREBASE_PRIVATE_KEY || '';
-    return res.status(200).json({
-      status: 'ok',
-      nodeVersion: process.version,
-      hasAdminUid: Boolean(process.env.ADMIN_UID),
-      hasProjectId: Boolean(process.env.FIREBASE_PROJECT_ID),
-      hasClientEmail: Boolean(process.env.FIREBASE_CLIENT_EMAIL),
-      hasPrivateKey: Boolean(pk),
-      privateKeyLength: pk.length,
-      privateKeyHeaderValid: pk.replace(/\\n/g, '\n').includes('-----BEGIN PRIVATE KEY-----'),
-    });
-  }
-
   try {
     const auth = await authenticateAdmin(req, res);
     if (!auth) return;
 
-    const { db, decodedToken } = auth;
+    const { adminApp, db, decodedToken } = auth;
     const istToday = getIstDateString();
     const usersCol = await getUsersCol(db);
+
+    // Authenticated Diagnostic Test endpoint
+    if (route === 'test' || route === 'diagnostics') {
+      const pk = process.env.FIREBASE_PRIVATE_KEY || '';
+      return res.status(200).json({
+        status: 'ok',
+        nodeVersion: process.version,
+        hasAdminUid: Boolean(process.env.ADMIN_UID),
+        hasProjectId: Boolean(process.env.FIREBASE_PROJECT_ID),
+        hasClientEmail: Boolean(process.env.FIREBASE_CLIENT_EMAIL),
+        hasPrivateKey: Boolean(pk),
+        privateKeyHeaderValid: pk.replace(/\\n/g, '\n').includes('-----BEGIN PRIVATE KEY-----'),
+      });
+    }
 
     // ==========================================
     // 0. VERIFY (Admin Authorization Check)
@@ -407,7 +430,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         db.collection('battles').where('status', '==', 'ACTIVE').count().get().catch(() => null),
         db.collection('account_deletion_requests').count().get().catch(() => null),
         db.collection('account_deletion_requests').where('status', '==', 'Pending').count().get().catch(() => null),
-        db.collection(usersCol).orderBy('totalReels', 'desc').limit(100).get().catch(() => null),
+        db.collection(usersCol).orderBy('totalReels', 'desc').limit(500).get().catch(() => null),
       ]);
 
       const usersCount = usersCountRes ? usersCountRes.data().count : 0;
@@ -470,13 +493,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const limit = Math.min(Math.max(isNaN(rawLimit) ? 25 : rawLimit, 1), 50);
       const page = Math.max(parseInt(getQueryParam(req, 'page', '1'), 10) || 1, 1);
       const search = getQueryParam(req, 'search', '').trim().toLowerCase();
-      const sortBy = getQueryParam(req, 'sortBy', 'totalReels');
+      const rawSortBy = getQueryParam(req, 'sortBy', 'totalReels');
+      const ALLOWED_SORT_FIELDS = ['totalReels', 'todayReels', 'weeklyReels', 'createdAt', 'updatedAt'];
+      const sortBy = ALLOWED_SORT_FIELDS.includes(rawSortBy) ? rawSortBy : 'totalReels';
       const order = getQueryParam(req, 'order', 'desc') === 'asc' ? 'asc' : 'desc';
 
       const totalCount = (await db.collection(usersCol).count().get()).data().count;
 
       if (search) {
-        const snap = await db.collection(usersCol).limit(150).get();
+        const snap = await db.collection(usersCol).limit(500).get();
         const allMatched: any[] = [];
 
         snap.forEach((doc) => {
@@ -789,26 +814,82 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         processedByAdmin: decodedToken.email || decodedToken.uid,
       });
 
-      // If approved, wipe user metrics & mark account purged
-      if (action === 'approve' && reqData.email) {
-        try {
-          const userSnap = await db.collection(usersCol).where('email', '==', reqData.email).limit(1).get();
-          if (!userSnap.empty) {
-            const uDoc = userSnap.docs[0];
-            await uDoc.ref.update({
-              displayName: '[Purged User]',
-              username: `deleted_${uDoc.id.slice(0, 6)}`,
-              hiddenFromLeaderboard: true,
-              isDeleted: true,
-              isBanned: true,
-              totalReels: 0,
-              todayReels: 0,
-              weeklyReels: 0,
-              purgedAt: Date.now(),
-            });
+      // If approved, wipe user metrics, subcollections, PII, and Firebase Auth account
+      if (action === 'approve' && (reqData.email || reqData.googleEmail)) {
+        const emailsToCheck = Array.from(
+          new Set(
+            [reqData.email, reqData.googleEmail]
+              .filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
+              .map((e) => e.trim().toLowerCase())
+          )
+        );
+
+        const fbAuth = getAuth(adminApp);
+
+        for (const targetEmail of emailsToCheck) {
+          let matchedUid: string | null = null;
+
+          // 1. Lookup Firebase Auth user by email (case-insensitive) & delete Auth account
+          try {
+            const authUser = await fbAuth.getUserByEmail(targetEmail);
+            matchedUid = authUser.uid;
+            await fbAuth.deleteUser(authUser.uid);
+          } catch (authErr: any) {
+            if (authErr?.code !== 'auth/user-not-found') {
+              console.error('Error deleting Firebase Auth user:', authErr);
+            }
           }
-        } catch (delErr) {
-          console.error('Error wiping user data in Firestore:', delErr);
+
+          // 2. Find Firestore profile by UID or email (exact + fallback scan if mixed-case)
+          try {
+            let userDocRef = matchedUid ? db.collection(usersCol).doc(matchedUid) : null;
+            let userDocSnap = userDocRef ? await userDocRef.get() : null;
+
+            if (!userDocSnap || !userDocSnap.exists) {
+              const byEmailSnap = await db.collection(usersCol).where('email', '==', targetEmail).limit(1).get();
+              if (!byEmailSnap.empty) {
+                userDocSnap = byEmailSnap.docs[0];
+                userDocRef = userDocSnap.ref;
+              }
+            }
+
+            if (userDocRef && userDocSnap?.exists) {
+              // Delete dailyStats subcollection documents in a batch
+              try {
+                const dailySnap = await userDocRef.collection('dailyStats').limit(500).get();
+                if (!dailySnap.empty) {
+                  const batch = db.batch();
+                  dailySnap.docs.forEach((dsDoc) => batch.delete(dsDoc.ref));
+                  await batch.commit();
+                }
+              } catch (subErr) {
+                console.error('Error deleting dailyStats subcollection:', subErr);
+              }
+
+              // Purge PII and zero out metrics
+              await userDocRef.update({
+                displayName: '[Purged User]',
+                username: `deleted_${userDocRef.id.slice(0, 6)}`,
+                email: null,
+                googlePhotoUrl: null,
+                avatarUrl: null,
+                avatarEmoji: null,
+                hiddenFromLeaderboard: true,
+                isDeleted: true,
+                isBanned: true,
+                totalReels: 0,
+                todayReels: 0,
+                weeklyReels: 0,
+                instagramTotal: 0,
+                youtubeTotal: 0,
+                facebookTotal: 0,
+                snapchatTotal: 0,
+                purgedAt: Date.now(),
+              });
+            }
+          } catch (delErr) {
+            console.error('Error wiping user data in Firestore:', delErr);
+          }
         }
       }
 
@@ -819,7 +900,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 5. REEL ANALYTICS
     // ==========================================
     if (route === 'reels') {
-      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(100).get();
+      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(500).get();
       let totalReels = 0, todayReels = 0, weeklyReels = 0;
       let ig = 0, yt = 0, fb = 0, sc = 0, activeToday = 0;
 
@@ -861,7 +942,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 6. PLATFORM STATS
     // ==========================================
     if (route === 'platform-stats') {
-      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(100).get();
+      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(500).get();
       let ig = 0, yt = 0, fb = 0, sc = 0;
       let igu = 0, ytu = 0, fbu = 0, scu = 0;
 
@@ -898,7 +979,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 7. USER GROWTH & ANALYTICS INSIGHTS
     // ==========================================
     if (route === 'growth') {
-      const snap = await db.collection(usersCol).limit(150).get();
+      const snap = await db.collection(usersCol).limit(500).get();
       let anon = 0, google = 0;
       const daily: Record<string, number> = {};
       const versionCounts: Record<string, number> = {};
@@ -975,7 +1056,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 8. RETENTION & HABITS
     // ==========================================
     if (route === 'retention') {
-      const snap = await db.collection(usersCol).limit(100).get();
+      const snap = await db.collection(usersCol).limit(500).get();
       let activeToday = 0, activeWithReels = 0;
       const tiers = { casual: 0, moderate: 0, dedicated: 0, heavy: 0 };
 
@@ -1050,7 +1131,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 10. REPORTS
     // ==========================================
     if (route === 'reports') {
-      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(100).get();
+      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(500).get();
       let todayTotalReels = 0, todayActiveUsers = 0, weeklyTotalReels = 0, allTimeReels = 0;
       let ig = 0, yt = 0, fb = 0, sc = 0;
 

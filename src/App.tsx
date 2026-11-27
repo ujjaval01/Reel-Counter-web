@@ -51,8 +51,12 @@ export default function App() {
     fetch(`/api/leaderboard?timeframe=${lbFilter}&limit=6`)
       .then((res) => res.json())
       .then((data) => {
-        if (isMounted && data?.success && Array.isArray(data.leaderboard) && data.leaderboard.length > 0) {
-          setRealLeaderboard(data.leaderboard);
+        if (isMounted && data?.success && Array.isArray(data.leaderboard)) {
+          if (data.leaderboard.length > 0) {
+            setRealLeaderboard(data.leaderboard);
+          } else if (lbFilter === 'today') {
+            setRealLeaderboard([]);
+          }
         }
       })
       .catch((err) => console.error('Failed to load public leaderboard:', err))
@@ -76,7 +80,7 @@ export default function App() {
   const handleLogoClick = useHiddenAdminTrigger(5, 3000);
 
   // Check routes
-  const normalizedPath = currentPath.replace(/\/+$/, '');
+  const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
   if (normalizedPath === '/privacy-policy') {
     return <PrivacyPolicy />;
   }
@@ -92,6 +96,26 @@ export default function App() {
       }>
         <AdminPage />
       </Suspense>
+    );
+  }
+  if (normalizedPath !== '/') {
+    return (
+      <div className="min-h-screen bg-[#FFF8EF] text-[#25334A] flex flex-col items-center justify-center p-6 text-center font-sans">
+        <div className="max-w-md w-full bg-white border border-[#F0E5DA] rounded-3xl p-8 shadow-sm space-y-4">
+          <div className="text-4xl font-heading font-extrabold text-[#FF765E]">404</div>
+          <h1 className="text-xl font-heading font-extrabold text-[#25334A]">Page Not Found</h1>
+          <p className="text-sm text-[#687386]">
+            The page <code className="px-1.5 py-0.5 rounded bg-[#FFF8EF] text-[#25334A] font-mono text-xs">{normalizedPath}</code> does not exist on ReelCounter.
+          </p>
+          <a
+            href="/"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-heading font-bold text-sm text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-md hover:-translate-y-0.5 transition-all"
+          >
+            <span>Go to Homepage</span>
+            <ArrowRight className="w-4 h-4" />
+          </a>
+        </div>
+      </div>
     );
   }
 
@@ -1007,90 +1031,106 @@ export default function App() {
             </button>
           </div>
 
-          {/* Podium Visual Layout */}
-          <div className="grid grid-cols-3 gap-3 sm:gap-6 items-end pt-6 pb-2 text-center max-w-xl mx-auto">
-            
-            {/* 2nd Place: Silver */}
-            <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
-              <div className="text-2xl mb-1">🥈</div>
-              <UserAvatar
-                user={realLeaderboard[1]}
-                className="w-10 h-10 rounded-full bg-[#E4F5EE] mx-auto border border-[#45BFA8]/30 mb-1"
-                textClassName="text-xs font-bold text-[#2D8A78]"
-                defaultInitials="AS"
-              />
-              <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[1]?.displayName || 'Scroller #2'}</div>
-              <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[1]?.reels?.toLocaleString() || 0} reels</div>
-              <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
-                #2 Rank
-              </div>
+          {realLeaderboard.length === 0 ? (
+            <div className="p-8 rounded-3xl border bg-white border-[#F0E5DA] shadow-sm text-center space-y-2 max-w-xl mx-auto">
+              <div className="text-3xl">⚡</div>
+              <h3 className="font-heading font-extrabold text-base text-[#25334A]">
+                No Reels Logged Yet Today (IST)
+              </h3>
+              <p className="text-xs text-[#687386]">
+                Aaj ka scoreboard abhi fresh start hua hai. App open karke aaj ki pehli rank claim karo!
+              </p>
             </div>
-
-            {/* 1st Place: Gold Podium */}
-            <div className="p-5 rounded-3xl border-2 border-[#FFB36B] bg-white shadow-md transform -translate-y-3">
-              <div className="w-10 h-10 mx-auto mb-1">
-                <ClayTrophy3D className="w-full h-full" />
-              </div>
-              <UserAvatar
-                user={realLeaderboard[0]}
-                className="w-12 h-12 rounded-full bg-[#FFE2D5] mx-auto border-2 border-[#FF765E]/40 mb-1 shadow-sm"
-                textClassName="text-sm font-bold text-[#FF765E]"
-                defaultInitials="VS"
-              />
-              <div className="font-heading font-extrabold text-base truncate mt-1 text-[#25334A]">{realLeaderboard[0]?.displayName || 'Scroller #1'}</div>
-              <div className="text-sm text-[#FF765E] font-bold">{realLeaderboard[0]?.reels?.toLocaleString() || 0} reels</div>
-              <div className="mt-2 py-1 px-3 rounded-full bg-[#FF765E] text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
-                🥇 Champion
-              </div>
-            </div>
-
-            {/* 3rd Place: Bronze */}
-            <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
-              <div className="text-2xl mb-1">🥉</div>
-              <UserAvatar
-                user={realLeaderboard[2]}
-                className="w-10 h-10 rounded-full bg-[#FFF1E7] mx-auto border border-[#FFB36B]/30 mb-1"
-                textClassName="text-xs font-bold text-[#D9631E]"
-                defaultInitials="SJ"
-              />
-              <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[2]?.displayName || 'Scroller #3'}</div>
-              <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[2]?.reels?.toLocaleString() || 0} reels</div>
-              <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
-                #3 Rank
-              </div>
-            </div>
-
-          </div>
-
-          {/* Ranked List: 4th, 5th, 6th */}
-          <div className="rounded-3xl border overflow-hidden bg-white border-[#F0E5DA] shadow-sm">
-            <div className="p-5 sm:p-6 space-y-2">
-              {realLeaderboard.slice(3, 6).map((user) => (
-                <div key={user.rank || user.id} className="flex items-center justify-between p-3 rounded-xl transition-colors hover:bg-[#FFF8EF]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-7 text-center font-bold text-sm text-[#687386] shrink-0">
-                      #{user.rank}
-                    </span>
-                    <UserAvatar
-                      user={user}
-                      className="w-9 h-9 rounded-full bg-[#FFE2D5] text-[#FF765E] border border-[#FF765E]/20 shrink-0"
-                      textClassName="text-xs font-bold"
-                      defaultInitials="RC"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-heading font-bold text-sm text-[#25334A] truncate">{user.displayName}</div>
-                      <div className="text-[10px] text-[#687386] font-mono truncate">
-                        @{user.username || 'scroller'} • {user.primaryPlatform || 'Instagram'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="font-mono font-bold text-sm text-[#FF765E] shrink-0 pl-2">
-                    {user.reels?.toLocaleString()} reels
+          ) : (
+            <>
+              {/* Podium Visual Layout */}
+              <div className="grid grid-cols-3 gap-3 sm:gap-6 items-end pt-6 pb-2 text-center max-w-xl mx-auto">
+                
+                {/* 2nd Place: Silver */}
+                <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
+                  <div className="text-2xl mb-1">🥈</div>
+                  <UserAvatar
+                    user={realLeaderboard[1]}
+                    className="w-10 h-10 rounded-full bg-[#E4F5EE] mx-auto border border-[#45BFA8]/30 mb-1"
+                    textClassName="text-xs font-bold text-[#2D8A78]"
+                    defaultInitials="AS"
+                  />
+                  <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[1]?.displayName || '—'}</div>
+                  <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[1] ? `${realLeaderboard[1].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
+                    #2 Rank
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
+
+                {/* 1st Place: Gold Podium */}
+                <div className="p-5 rounded-3xl border-2 border-[#FFB36B] bg-white shadow-md transform -translate-y-3">
+                  <div className="w-10 h-10 mx-auto mb-1">
+                    <ClayTrophy3D className="w-full h-full" />
+                  </div>
+                  <UserAvatar
+                    user={realLeaderboard[0]}
+                    className="w-12 h-12 rounded-full bg-[#FFE2D5] mx-auto border-2 border-[#FF765E]/40 mb-1 shadow-sm"
+                    textClassName="text-sm font-bold text-[#FF765E]"
+                    defaultInitials="VS"
+                  />
+                  <div className="font-heading font-extrabold text-base truncate mt-1 text-[#25334A]">{realLeaderboard[0]?.displayName || '—'}</div>
+                  <div className="text-sm text-[#FF765E] font-bold">{realLeaderboard[0] ? `${realLeaderboard[0].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-1 px-3 rounded-full bg-[#FF765E] text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                    🥇 Champion
+                  </div>
+                </div>
+
+                {/* 3rd Place: Bronze */}
+                <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
+                  <div className="text-2xl mb-1">🥉</div>
+                  <UserAvatar
+                    user={realLeaderboard[2]}
+                    className="w-10 h-10 rounded-full bg-[#FFF1E7] mx-auto border border-[#FFB36B]/30 mb-1"
+                    textClassName="text-xs font-bold text-[#D9631E]"
+                    defaultInitials="SJ"
+                  />
+                  <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[2]?.displayName || '—'}</div>
+                  <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[2] ? `${realLeaderboard[2].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
+                    #3 Rank
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Ranked List: 4th, 5th, 6th */}
+              {realLeaderboard.length > 3 && (
+                <div className="rounded-3xl border overflow-hidden bg-white border-[#F0E5DA] shadow-sm">
+                  <div className="p-5 sm:p-6 space-y-2">
+                    {realLeaderboard.slice(3, 6).map((user) => (
+                      <div key={user.rank || user.id} className="flex items-center justify-between p-3 rounded-xl transition-colors hover:bg-[#FFF8EF]">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-7 text-center font-bold text-sm text-[#687386] shrink-0">
+                            #{user.rank}
+                          </span>
+                          <UserAvatar
+                            user={user}
+                            className="w-9 h-9 rounded-full bg-[#FFE2D5] text-[#FF765E] border border-[#FF765E]/20 shrink-0"
+                            textClassName="text-xs font-bold"
+                            defaultInitials="RC"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-heading font-bold text-sm text-[#25334A] truncate">{user.displayName}</div>
+                            <div className="text-[10px] text-[#687386] font-mono truncate">
+                              @{user.username || 'scroller'} • {user.primaryPlatform || 'Instagram'}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="font-mono font-bold text-sm text-[#FF765E] shrink-0 pl-2">
+                          {user.reels?.toLocaleString()} reels
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
 
           <div className="flex items-center justify-center gap-2 text-xs text-[#687386] font-medium pt-2">
             <span className={`w-2 h-2 rounded-full ${lbLoading ? 'bg-[#FF765E] animate-ping' : 'bg-[#45BFA8] animate-pulse'}`} />

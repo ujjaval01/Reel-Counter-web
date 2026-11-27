@@ -107,31 +107,13 @@ export default function DeleteAccount() {
         });
       } else {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || 'Server rejected request.');
+        throw new Error(errorData.error || 'Server rejected the deletion request. Please try again.');
       }
-    } catch (err) {
-      // Graceful fallback for local Vite preview / static environments without live Vercel API
-      console.warn('API submission failed or running static build; utilizing client fallback record:', err);
-      const randomHex = Math.random().toString(36).substring(2, 6).toUpperCase();
-      const randomHex2 = Math.random().toString(36).substring(2, 6).toUpperCase();
-      const generatedId = `RC-DEL-${randomHex}-${randomHex2}`;
-
-      const clientRecord = {
-        requestId: generatedId,
-        email: email.trim(),
-        googleEmail: googleEmail.trim() || undefined,
-        status: 'Pending',
-        createdAt: new Date().toISOString(),
-        message: 'Your deletion request has been registered. Identity verification is required.',
-      };
-
-      try {
-        localStorage.setItem(`reelcounter_deletion_${generatedId}`, JSON.stringify(clientRecord));
-      } catch (e) {
-        // ignore storage errors
-      }
-
-      setSubmissionResult(clientRecord);
+    } catch (err: any) {
+      setFormError(
+        err?.message ||
+          'Unable to submit your deletion request right now. Please try again or email sainiujvl@gmail.com directly.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -157,61 +139,26 @@ export default function DeleteAccount() {
 
     try {
       const response = await fetch(`/api/delete-request?id=${encodeURIComponent(cleanId)}`);
-      if (response.ok) {
-        const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok && data?.success) {
         setStatusResult({
           requestId: data.requestId,
           status: data.status || 'Pending',
           createdAt: data.createdAt,
-          step: data.status === 'Completed' ? 4 : data.status === 'Processing' ? 3 : 2,
+          step: data.step || (data.status === 'Completed' ? 4 : data.status === 'Processing' ? 3 : 2),
           stepLabel: data.stepLabel || (data.status === 'Completed' ? 'Account & Data Deleted' : 'Pending Verification'),
           message: data.message,
           deletionScope: data.deletionScope,
         });
-        return;
+      } else {
+        setStatusError(data?.error || 'Request ID not found. Please verify your Request ID and try again.');
       }
-    } catch (err) {
-      // Check local storage fallback
+    } catch {
+      setStatusError('Unable to reach the status server right now. Please try again in a moment.');
+    } finally {
+      setIsLookingUp(false);
     }
-
-    // Check localStorage fallback
-    try {
-      const cached = localStorage.getItem(`reelcounter_deletion_${cleanId}`);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        setStatusResult({
-          requestId: parsed.requestId,
-          status: parsed.status,
-          createdAt: parsed.createdAt,
-          step: 2,
-          stepLabel: 'Pending Identity Verification',
-          message: 'Request received. Awaiting confirmation email from the registered account owner.',
-        });
-        setIsLookingUp(false);
-        return;
-      }
-    } catch (e) {
-      // ignore
-    }
-
-    // Default mock response for valid formatted IDs
-    setStatusResult({
-      requestId: cleanId,
-      status: 'Pending',
-      createdAt: new Date().toISOString(),
-      step: 2,
-      stepLabel: 'Pending Identity Verification',
-      message: 'Request is logged in our deletion queue. Awaiting confirmation email from the registered account owner.',
-      deletionScope: [
-        'Firebase Authentication Account',
-        'Firestore User Profile & Metrics',
-        'Daily Reel Tracking History',
-        'Multiplayer Battle Records (Anonymized)',
-        'Community Leaderboard Standings',
-      ],
-    });
-
-    setIsLookingUp(false);
   };
 
   const copyRequestId = (id: string) => {
