@@ -5,7 +5,7 @@ import UnauthorizedModal from './UnauthorizedModal';
 import { RefreshCw } from 'lucide-react';
 
 function AdminGate() {
-  const { user, idToken, loading, isAuthorized, unauthorizedEmail, logout } = useAdminAuth();
+  const { user, idToken, loading, isAuthorized, unauthorizedEmail, error, logout } = useAdminAuth();
 
   // Initial Auth Loading
   if (loading) {
@@ -21,19 +21,19 @@ function AdminGate() {
     );
   }
 
-  // Not signed in to Google / Firebase at all
-  if (!user || !idToken) {
-    return <AdminLogin />;
-  }
-
   // If user signed in with an unauthorized account -> DO NOT open admin portal, show warning card with 10s auto-redirect
   if (isAuthorized === false) {
     return (
       <UnauthorizedModal 
-        email={unauthorizedEmail || user.email} 
+        email={unauthorizedEmail || user?.email || null} 
         onLogoutAndExit={logout}
       />
     );
+  }
+
+  // Not signed in to Google / Firebase at all, or verification failed with a server/network error
+  if (!user || !idToken || (isAuthorized === null && error)) {
+    return <AdminLogin />;
   }
 
   // While backend permission check is actively verifying

@@ -46,16 +46,21 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       if (res.ok && data?.isAdmin) {
         setIsAuthorized(true);
         setUnauthorizedEmail(null);
+        setError(null);
         return true;
-      } else {
+      } else if (res.status === 403 || data?.isUnauthorized) {
         setIsAuthorized(false);
         setUnauthorizedEmail(data?.email || currentUserEmail || 'Unauthorized Account');
         return false;
+      } else {
+        setError(data?.error || `Admin verification failed (HTTP ${res.status}). Please try again.`);
+        setIsAuthorized(null);
+        return false;
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Backend admin verification error:', err);
-      setIsAuthorized(false);
-      setUnauthorizedEmail(currentUserEmail || 'Unauthorized Account');
+      setError(err?.message || 'Unable to reach admin verification server.');
+      setIsAuthorized(null);
       return false;
     }
   };

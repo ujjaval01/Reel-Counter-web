@@ -831,7 +831,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const d = doc.data();
 
         // Respect admin moderation: skip hidden, banned, or purged accounts
-        if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) continue;
+        if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) return;
 
         // Calculate validated counts based on timeframe
         let reelsCount = 0;
