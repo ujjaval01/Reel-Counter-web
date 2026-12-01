@@ -21,13 +21,84 @@ function getQueryParam(req: VercelRequest, key: string, fallback = ''): string {
   return val || fallback;
 }
 
-function getIstDateString(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
+/**
+ * Get date string (YYYY-MM-DD) in a specific timezone using Intl.DateTimeFormat
+ * Zero-dependency timezone-aware date formatting
+ */
+function getDateInTimezone(date: Date, timezone: string): string {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(date);
+  });
+  return formatter.format(date);
+}
+
+/**
+ * Get current date string in user's timezone (defaults to Asia/Kolkata)
+ */
+function getTodayDateInTz(timezone = 'Asia/Kolkata'): string {
+  return getDateInTimezone(new Date(), timezone);
+}
+
+/**
+ * Get Monday date key (YYYY-MM-DD) for a given date string in a specific timezone
+ * Week starts on Monday (ISO week: Monday=1, Sunday=0/7)
+ */
+function getMondayKey(dateStr: string, timezone = 'Asia/Kolkata'): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  // Get day of week (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+  const dayOfWeek = date.getUTCDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+  date.setUTCDate(date.getUTCDate() + diffToMonday);
+  return date.toISOString().split('T')[0];
+}
+
+/**
+ * Get current week's Monday key in user's timezone
+ */
+function getCurrentMondayKey(timezone = 'Asia/Kolkata'): string {
+  const todayStr = getTodayDateInTz(timezone);
+  return getMondayKey(todayStr, timezone);
+}
+
+/**
+ * Validate and get today's reel count for a user document
+ * Checks todayDate against current date in user's timezone
+ */
+function getValidTodayCount(userDoc: any): number {
+  if (!userDoc) return 0;
+  const userTz = userDoc.userTimezone || 'Asia/Kolkata';
+  const currentTodayDate = getTodayDateInTz(userTz);
+
+  // If userDoc todayDate matches current timezone date, use todayReels
+  if (userDoc.todayDate === currentTodayDate) {
+    return Number(userDoc.todayReels || 0);
+  }
+  // Otherwise midnight crossed and today is 0
+  return 0;
+}
+
+/**
+ * Validate and get weekly reel count for a user document
+ * Checks weekMondayKey against current week's Monday in user's timezone
+ */
+function getValidWeeklyCount(userDoc: any): number {
+  if (!userDoc) return 0;
+  const userTz = userDoc.userTimezone || 'Asia/Kolkata';
+  const currentMondayKey = getCurrentMondayKey(userTz);
+
+  // If stored weekMondayKey matches current Monday, use stored weeklyReels
+  if (userDoc.weekMondayKey === currentMondayKey) {
+    return Number(userDoc.weeklyReels || 0);
+  }
+
+  // Fallback: If week boundary crossed, today's count is the weekly count so far
+  return getValidTodayCount(userDoc);
 }
 
 const CHARACTER_DRAWABLE_MAP: Record<string, string> = {
@@ -165,13 +236,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const rawTimeframe = getQueryParam(req, 'timeframe', 'global').toLowerCase();
-    const timeframe = rawTimeframe === 'today' ? 'today' : 'global';
+    // Support 'all' (global), 'today', 'weekly'
+    const timeframe = rawTimeframe === 'today' ? 'today' : rawTimeframe === 'weekly' ? 'weekly' : 'global';
     const limit = Math.min(Math.max(parseInt(getQueryParam(req, 'limit', '6'), 10) || 6, 1), 20);
 
     const adminApp = getFirebaseAdmin();
     const db = getFirestore(adminApp);
     const usersCol = await getUsersCol(db);
-    const istToday = getIstDateString();
+    const istToday = getTodayDateInTz('Asia/Kolkata');
+    const currentMondayKey = getCurrentMondayKey('Asia/Kolkata');
 
     let docsList: any[] = [];
     let sortField = 'totalReels';
@@ -199,6 +272,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           (a, b) => (Number(b.data()?.todayReels) || 0) - (Number(a.data()?.todayReels) || 0)
         );
       }
+    } else if (timeframe === 'weekly') {
+      sortField = 'weeklyReels';
+      // For weekly, we need to fetch and validate against weekMondayKey
+      // Fetch top candidates and validate in memory
+      const snap = await db
+        .collection(usersCol)
+        .orderBy('weeklyReels', 'desc')
+        .limit(limit + 20)
+        .get();
+      docsList = snap.docs;
     } else {
       // Global (All-Time)
       sortField = 'totalReels';
@@ -220,8 +303,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Respect admin moderation: skip hidden, banned, or purged accounts
       if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) continue;
 
-      const reelsCount = Number(d[sortField]) || 0;
-      if (timeframe === 'today' && reelsCount <= 0) continue;
+      // Calculate validated counts based on timeframe
+      let reelsCount = 0;
+      if (timeframe === 'today') {
+        reelsCount = getValidTodayCount(d);
+      } else if (timeframe === 'weekly') {
+        reelsCount = getValidWeeklyCount(d);
+      } else {
+        reelsCount = Number(d.totalReels) || 0;
+      }
+
+      if (reelsCount <= 0) continue;
 
       const ig = Number(d.instagramTotal) || 0;
       const yt = Number(d.youtubeTotal) || 0;
@@ -248,6 +340,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         reels: reelsCount,
         totalReels: Number(d.totalReels) || 0,
         todayReels: Number(d.todayReels) || 0,
+        weeklyReels: Number(d.weeklyReels) || 0,
         primaryPlatform,
         isAnonymous: Boolean(d.isAnonymous ?? !d.googlePhotoUrl),
       });
@@ -257,6 +350,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       success: true,
       timeframe,
       istDate: istToday,
+      weekMondayKey: currentMondayKey,
       totalUsers: leaderboard.length,
       leaderboard,
     });

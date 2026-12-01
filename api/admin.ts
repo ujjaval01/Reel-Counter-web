@@ -53,6 +53,133 @@ function getIstDateString(date: Date = new Date()): string {
   }).format(date);
 }
 
+/**
+ * Get date string (YYYY-MM-DD) in a specific timezone using Intl.DateTimeFormat
+ * Zero-dependency timezone-aware date formatting
+ */
+function getDateInTimezone(date: Date, timezone: string): string {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return formatter.format(date);
+}
+
+/**
+ * Get current date string in user's timezone (defaults to Asia/Kolkata)
+ */
+function getTodayDateInTz(timezone = 'Asia/Kolkata'): string {
+  return getDateInTimezone(new Date(), timezone);
+}
+
+/**
+ * Get Monday date key (YYYY-MM-DD) for a given date string in a specific timezone
+ * Week starts on Monday (ISO week: Monday=1, Sunday=0/7)
+ */
+function getMondayKey(dateStr: string, timezone = 'Asia/Kolkata'): string {
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  // Get day of week (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+  const dayOfWeek = date.getUTCDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+
+  date.setUTCDate(date.getUTCDate() + diffToMonday);
+  return date.toISOString().split('T')[0];
+}
+
+/**
+ * Get current week's Monday key in user's timezone
+ */
+function getCurrentMondayKey(timezone = 'Asia/Kolkata'): string {
+  const todayStr = getTodayDateInTz(timezone);
+  return getMondayKey(todayStr, timezone);
+}
+
+/**
+ * Validate and get today's reel count for a user document
+ * Checks todayDate against current date in user's timezone
+ */
+function getValidTodayCount(userDoc: any): number {
+  if (!userDoc) return 0;
+  const userTz = userDoc.userTimezone || 'Asia/Kolkata';
+  const currentTodayDate = getTodayDateInTz(userTz);
+
+  // If userDoc todayDate matches current timezone date, use todayReels
+  if (userDoc.todayDate === currentTodayDate) {
+    return Number(userDoc.todayReels || 0);
+  }
+  // Otherwise midnight crossed and today is 0
+  return 0;
+}
+
+/**
+ * Validate and get weekly reel count for a user document
+ * Checks weekMondayKey against current week's Monday in user's timezone
+ */
+function getValidWeeklyCount(userDoc: any): number {
+  if (!userDoc) return 0;
+  const userTz = userDoc.userTimezone || 'Asia/Kolkata';
+  const currentMondayKey = getCurrentMondayKey(userTz);
+
+  // If stored weekMondayKey matches current Monday, use stored weeklyReels
+  if (userDoc.weekMondayKey === currentMondayKey) {
+    return Number(userDoc.weeklyReels || 0);
+  }
+
+  // Fallback: If week boundary crossed, today's count is the weekly count so far
+  return getValidTodayCount(userDoc);
+}
+
+// Parse various date formats (ISO string, timestamp, Firestore timestamp, etc.)
+// into a YYYY-MM-DD IST date string. Returns null if unparseable.
+function parseDateToISTDate(dateVal: any): string | null {
+  if (!dateVal) return null;
+  let d: Date;
+  try {
+    if (typeof dateVal === 'number') {
+      d = new Date(dateVal);
+    } else if (dateVal && typeof dateVal.toDate === 'function') {
+      d = dateVal.toDate();
+    } else {
+      d = new Date(String(dateVal));
+    }
+    if (isNaN(d.getTime())) return null;
+  } catch {
+    return null;
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+// True if dateVal represents today in IST timezone (flexible format matching)
+function isTodayIST(dateVal: any): boolean {
+  const parsed = parseDateToISTDate(dateVal);
+  return parsed ? parsed === getIstDateString() : false;
+}
+
+// Days ago in IST (0 = today). Returns null if unparseable.
+function daysAgoIST(dateVal: any): number | null {
+  const parsed = parseDateToISTDate(dateVal);
+  if (!parsed) return null;
+  const today = getIstDateString();
+  const [ty, tm, td] = today.split('-').map(Number);
+  const [py, pm, pd] = parsed.split('-').map(Number);
+  const diffMs = Date.UTC(ty, tm - 1, td) - Date.UTC(py, pm - 1, pd);
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function isWithinDaysIST(dateVal: any, days: number): boolean {
+  const ago = daysAgoIST(dateVal);
+  return ago !== null ? ago >= 0 && ago < days : false;
+}
+
 function formatTime(val: any): string | null {
   if (!val) return null;
   if (typeof val === 'number') return new Date(val).toISOString();
@@ -417,31 +544,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (route === 'overview') {
       const [
         usersCountRes,
-        activeUsersTodayRes,
         totalBattlesRes,
         activeBattlesRes,
         totalDeletionRes,
         pendingDeletionRes,
-        topProfilesSnap
+        topProfilesSnap,
+        allProfilesSnap
       ] = await Promise.all([
         db.collection(usersCol).count().get().catch(() => null),
-        db.collection(usersCol).where('todayDate', '==', istToday).count().get().catch(() => null),
         db.collection('battles').count().get().catch(() => null),
         db.collection('battles').where('status', '==', 'ACTIVE').count().get().catch(() => null),
         db.collection('account_deletion_requests').count().get().catch(() => null),
         db.collection('account_deletion_requests').where('status', '==', 'Pending').count().get().catch(() => null),
         db.collection(usersCol).orderBy('totalReels', 'desc').limit(500).get().catch(() => null),
+        db.collection(usersCol).limit(1000).get().catch(() => null),
       ]);
 
       const usersCount = usersCountRes ? usersCountRes.data().count : 0;
-      const activeUsersToday = activeUsersTodayRes ? activeUsersTodayRes.data().count : 0;
+
+      // Compute active today / today reels from all profiles (flexible date parsing)
+      // so mismatched date formats between Android app and server never hide today's stats.
+      let activeUsersToday = 0;
+      let sampleTodayReels = 0;
+      if (allProfilesSnap && !allProfilesSnap.empty) {
+        allProfilesSnap.forEach((doc: any) => {
+          const d = doc.data();
+          if (isTodayIST(d.todayDate) && Number(d.todayReels) > 0) {
+            activeUsersToday++;
+            sampleTodayReels += Number(d.todayReels) || 0;
+          }
+        });
+      }
+
       const totalBattles = totalBattlesRes ? totalBattlesRes.data().count : 0;
       const activeBattles = activeBattlesRes ? activeBattlesRes.data().count : 0;
       const totalDeletionRequests = totalDeletionRes ? totalDeletionRes.data().count : 0;
       const pendingDeletionRequests = pendingDeletionRes ? pendingDeletionRes.data().count : 0;
 
       let sampleTotalReels = 0;
-      let sampleTodayReels = 0;
       let instagramTotal = 0;
       let youtubeTotal = 0;
       let facebookTotal = 0;
@@ -451,9 +591,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         topProfilesSnap.forEach((doc: any) => {
           const d = doc.data();
           sampleTotalReels += Number(d.totalReels) || 0;
-          if (d.todayDate === istToday) {
-            sampleTodayReels += Number(d.todayReels) || 0;
-          }
           instagramTotal += Number(d.instagramTotal) || 0;
           youtubeTotal += Number(d.youtubeTotal) || 0;
           facebookTotal += Number(d.facebookTotal) || 0;
@@ -683,16 +820,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const timeframe = getQueryParam(req, 'timeframe', 'all');
       const limit = Math.min(Math.max(parseInt(getQueryParam(req, 'limit', '50'), 10) || 50, 5), 100);
 
-      let sortField = 'totalReels';
-      if (timeframe === 'weekly') sortField = 'weeklyReels';
-      else if (timeframe === 'today') sortField = 'todayReels';
-
-      const snap = await db.collection(usersCol).orderBy(sortField, 'desc').limit(limit).get();
+      // For weekly, we need to fetch and validate against weekMondayKey
+      // Fetch top candidates and validate in memory
+      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(limit + 50).get();
       const leaderboard: any[] = [];
       let rank = 1;
 
       snap.forEach((doc) => {
+        if (leaderboard.length >= limit) return;
         const d = doc.data();
+
+        // Respect admin moderation: skip hidden, banned, or purged accounts
+        if (d.hiddenFromLeaderboard || d.isBanned || d.isDeleted) continue;
+
+        // Calculate validated counts based on timeframe
+        let reelsCount = 0;
+        if (timeframe === 'today') {
+          reelsCount = getValidTodayCount(d);
+        } else if (timeframe === 'weekly') {
+          reelsCount = getValidWeeklyCount(d);
+        } else {
+          reelsCount = Number(d.totalReels) || 0;
+        }
+
+        if (reelsCount <= 0) return;
+
         const ig = Number(d.instagramTotal) || 0;
         const yt = Number(d.youtubeTotal) || 0;
         const fb = Number(d.facebookTotal) || 0;
@@ -715,7 +867,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           avatarType: avatarInfo.avatarType,
           avatarEmoji: avatarInfo.avatarEmoji,
           avatarUrl: avatarInfo.avatarUrl,
-          reels: Number(d[sortField]) || 0,
+          reels: reelsCount,
           totalReels: Number(d.totalReels) || 0,
           todayReels: Number(d.todayReels) || 0,
           weeklyReels: Number(d.weeklyReels) || 0,
@@ -915,10 +1067,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         fb += Number(d.facebookTotal) || 0;
         sc += Number(d.snapchatTotal) || 0;
 
-        if (d.todayDate === istToday && td > 0) {
-          todayReels += td;
+        // Use timezone-aware validation for today's stats
+        const validToday = getValidTodayCount(d);
+        if (validToday > 0) {
+          todayReels += validToday;
           activeToday++;
         }
+
+        // Weekly: use validated weekly count per user
+        const validWeekly = getValidWeeklyCount(d);
+        weeklyReels += validWeekly;
       });
 
       const sampled = snap.size || 1;
@@ -1063,7 +1221,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       snap.forEach((doc) => {
         const d = doc.data();
         const tr = Number(d.totalReels) || 0;
-        if (d.todayDate === istToday && Number(d.todayReels) > 0) activeToday++;
+        const validToday = getValidTodayCount(d);
+        if (validToday > 0) activeToday++;
         if (tr > 0) activeWithReels++;
 
         if (tr < 100) tiers.casual++;
@@ -1146,10 +1305,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         fb += Number(d.facebookTotal) || 0;
         sc += Number(d.snapchatTotal) || 0;
 
-        if (d.todayDate === istToday && td > 0) {
-          todayTotalReels += td;
+        // Use timezone-aware validation for today's stats
+        const validToday = getValidTodayCount(d);
+        if (validToday > 0) {
+          todayTotalReels += validToday;
           todayActiveUsers++;
         }
+
+        // Weekly: use validated weekly count per user
+        const validWeekly = getValidWeeklyCount(d);
+        weeklyTotalReels += validWeekly;
       });
 
       const totalUsers = (await db.collection(usersCol).count().get()).data().count;
@@ -1158,6 +1323,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         reportGeneratedAt: new Date().toISOString(),
         timezone: 'Asia/Kolkata (IST)',
         todayDate: istToday,
+        weekMondayKey: getCurrentMondayKey('Asia/Kolkata'),
         summary: {
           totalUsers,
           todayActiveUsers,

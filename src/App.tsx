@@ -39,7 +39,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'battle' | 'leaderboard' | 'dashboard' | 'settings'>('home');
   const [dashboardSubTab, setDashboardSubTab] = useState<'overview' | 'trends'>('overview');
   const [lightboxImg, setLightboxImg] = useState<{ src: string; title: string } | null>(null);
-  const [lbFilter, setLbFilter] = useState<'global' | 'today'>('global');
+  const [lbFilter, setLbFilter] = useState<'global' | 'today' | 'weekly'>('global');
   const [realLeaderboard, setRealLeaderboard] = useState<any[]>(DEFAULT_GLOBAL_LEADERBOARD);
   const [lbLoading, setLbLoading] = useState<boolean>(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -1005,7 +1005,7 @@ export default function App() {
             </p>
           </div>
 
-          {/* Filter Pills: Global & Today */}
+          {/* Filter Pills: Global, Weekly & Today */}
           <div className="flex justify-center gap-2.5">
             <button
               onClick={() => setLbFilter('global')}
@@ -1017,6 +1017,17 @@ export default function App() {
             >
               <span>🌍</span>
               <span>Global</span>
+            </button>
+            <button
+              onClick={() => setLbFilter('weekly')}
+              className={`px-6 py-2.5 rounded-full text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 ${
+                lbFilter === 'weekly'
+                  ? 'bg-gradient-to-r from-[#FF7E67] to-[#FF6F56] text-white shadow-md shadow-[#FF765E]/30 -translate-y-0.5'
+                  : 'bg-white border border-[#F0E5DA] text-[#687386] hover:text-[#25334A] hover:bg-[#FFFDF9]'
+              }`}
+            >
+              <span>📅</span>
+              <span>Weekly</span>
             </button>
             <button
               onClick={() => setLbFilter('today')}
@@ -1033,12 +1044,18 @@ export default function App() {
 
           {realLeaderboard.length === 0 ? (
             <div className="p-8 rounded-3xl border bg-white border-[#F0E5DA] shadow-sm text-center space-y-2 max-w-xl mx-auto">
-              <div className="text-3xl">⚡</div>
+              <div className="text-3xl">
+                {lbFilter === 'today' ? '⚡' : lbFilter === 'weekly' ? '📅' : '🌍'}
+              </div>
               <h3 className="font-heading font-extrabold text-base text-[#25334A]">
-                No Reels Logged Yet Today (IST)
+                {lbFilter === 'today' && 'No Reels Logged Yet Today (IST)'}
+                {lbFilter === 'weekly' && 'No Reels Logged This Week Yet'}
+                {lbFilter === 'global' && 'No Reels Logged Yet'}
               </h3>
               <p className="text-xs text-[#687386]">
-                Aaj ka scoreboard abhi fresh start hua hai. App open karke aaj ki pehli rank claim karo!
+                {lbFilter === 'today' && 'Aaj ka scoreboard abhi fresh start hua hai. App open karke aaj ki pehli rank claim karo!'}
+                {lbFilter === 'weekly' && 'Is hafte ka scoreboard fresh start hua hai. App open karke is hafte ki pehli rank claim karo!'}
+                {lbFilter === 'global' && 'Abhi koi reels log nahi hue hain. App open karke pehla rank claim karo!'}
               </p>
             </div>
           ) : (
