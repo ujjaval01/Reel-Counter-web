@@ -123,13 +123,22 @@ function getValidWeeklyCount(userDoc: any): number {
   if (!userDoc) return 0;
   const userTz = userDoc.userTimezone || 'Asia/Kolkata';
   const currentMondayKey = getCurrentMondayKey(userTz);
+  const currentTodayDate = getTodayDateInTz(userTz);
 
-  // If stored weekMondayKey matches current Monday, use stored weeklyReels
+  // 1. If stored weekMondayKey explicitly matches current Monday, use stored weeklyReels
   if (userDoc.weekMondayKey === currentMondayKey) {
     return Number(userDoc.weeklyReels || 0);
   }
 
-  // Fallback: If week boundary crossed, today's count is the weekly count so far
+  // 2. If weekMondayKey is not stored by app, validate using todayDate against current week's Monday
+  if (!userDoc.weekMondayKey && typeof userDoc.todayDate === 'string') {
+    if (userDoc.todayDate >= currentMondayKey && userDoc.todayDate <= currentTodayDate) {
+      return Math.max(Number(userDoc.weeklyReels || 0), getValidTodayCount(userDoc));
+    }
+    return 0;
+  }
+
+  // 3. Fallback: If week boundary crossed, today's count is the weekly count so far
   return getValidTodayCount(userDoc);
 }
 
@@ -820,14 +829,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const timeframe = getQueryParam(req, 'timeframe', 'all');
       const limit = Math.min(Math.max(parseInt(getQueryParam(req, 'limit', '50'), 10) || 50, 5), 100);
 
-      // For weekly, we need to fetch and validate against weekMondayKey
-      // Fetch top candidates and validate in memory
-      const snap = await db.collection(usersCol).orderBy('totalReels', 'desc').limit(limit + 50).get();
-      const leaderboard: any[] = [];
-      let rank = 1;
+      let orderField = 'totalReels';
+      if (timeframe === 'today') orderField = 'todayReels';
+      else if (timeframe === 'weekly') orderField = 'weeklyReels';
+
+      const snap = await db.collection(usersCol).orderBy(orderField, 'desc').limit(limit + 50).get();
+      const candidates: any[] = [];
 
       snap.forEach((doc) => {
-        if (leaderboard.length >= limit) return;
         const d = doc.data();
 
         // Respect admin moderation: skip hidden, banned, or purged accounts
@@ -857,8 +866,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (sc > maxCount) { primaryPlatform = 'Snapchat'; }
 
         const avatarInfo = sanitizeAvatar(d);
-        leaderboard.push({
-          rank: rank++,
+        candidates.push({
           id: doc.id,
           uid: d.uid || doc.id,
           username: d.username || d.searchKey || doc.id.slice(0, 8),
@@ -877,6 +885,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           isBanned: Boolean(d.isBanned),
         });
       });
+
+      const leaderboard = candidates
+        .sort((a, b) => b.reels - a.reels)
+        .slice(0, limit)
+        .map((item, idx) => ({ rank: idx + 1, ...item }));
 
       return res.status(200).json({ success: true, timeframe, limit, leaderboard });
     }
