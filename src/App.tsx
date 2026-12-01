@@ -1006,10 +1006,10 @@ export default function App() {
           </div>
 
           {/* Filter Pills: Global, Weekly & Today */}
-          <div className="flex justify-center gap-2.5">
+          <div className="flex flex-wrap justify-center gap-2 sm:gap-2.5">
             <button
               onClick={() => setLbFilter('global')}
-              className={`px-6 py-2.5 rounded-full text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 ${
+              className={`px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap ${
                 lbFilter === 'global'
                   ? 'bg-gradient-to-r from-[#FF7E67] to-[#FF6F56] text-white shadow-md shadow-[#FF765E]/30 -translate-y-0.5'
                   : 'bg-white border border-[#F0E5DA] text-[#687386] hover:text-[#25334A] hover:bg-[#FFFDF9]'
@@ -1020,7 +1020,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setLbFilter('weekly')}
-              className={`px-6 py-2.5 rounded-full text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 ${
+              className={`px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap ${
                 lbFilter === 'weekly'
                   ? 'bg-gradient-to-r from-[#FF7E67] to-[#FF6F56] text-white shadow-md shadow-[#FF765E]/30 -translate-y-0.5'
                   : 'bg-white border border-[#F0E5DA] text-[#687386] hover:text-[#25334A] hover:bg-[#FFFDF9]'
@@ -1031,7 +1031,7 @@ export default function App() {
             </button>
             <button
               onClick={() => setLbFilter('today')}
-              className={`px-6 py-2.5 rounded-full text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 ${
+              className={`px-4 sm:px-6 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-heading font-bold uppercase tracking-wider transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap ${
                 lbFilter === 'today'
                   ? 'bg-gradient-to-r from-[#FF7E67] to-[#FF6F56] text-white shadow-md shadow-[#FF765E]/30 -translate-y-0.5'
                   : 'bg-white border border-[#F0E5DA] text-[#687386] hover:text-[#25334A] hover:bg-[#FFFDF9]'
@@ -1061,54 +1061,55 @@ export default function App() {
           ) : (
             <>
               {/* Podium Visual Layout */}
-              <div className="grid grid-cols-3 gap-3 sm:gap-6 items-end pt-6 pb-2 text-center max-w-xl mx-auto">
+              <div className="grid grid-cols-3 gap-2 sm:gap-6 items-end pt-6 pb-2 text-center max-w-xl mx-auto">
                 
                 {/* 2nd Place: Silver */}
-                <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
-                  <div className="text-2xl mb-1">🥈</div>
+                <div className="p-2.5 sm:p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm min-w-0">
+                  <div className="text-xl sm:text-2xl mb-1">🥈</div>
                   <UserAvatar
                     user={realLeaderboard[1]}
-                    className="w-10 h-10 rounded-full bg-[#E4F5EE] mx-auto border border-[#45BFA8]/30 mb-1"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#E4F5EE] mx-auto border border-[#45BFA8]/30 mb-1"
                     textClassName="text-xs font-bold text-[#2D8A78]"
                     defaultInitials="AS"
                   />
-                  <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[1]?.displayName || '—'}</div>
-                  <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[1] ? `${realLeaderboard[1].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
-                  <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
+                  <div className="font-heading font-bold text-xs sm:text-sm truncate text-[#25334A]">{realLeaderboard[1]?.displayName || '—'}</div>
+                  <div className="text-[11px] sm:text-xs text-[#FF765E] font-bold whitespace-nowrap">{realLeaderboard[1] ? `${realLeaderboard[1].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-0.5 px-1.5 rounded-lg bg-[#FFF1E7] text-[9px] sm:text-[10px] font-bold text-[#D9631E] whitespace-nowrap">
                     #2 Rank
                   </div>
                 </div>
 
                 {/* 1st Place: Gold Podium */}
-                <div className="p-5 rounded-3xl border-2 border-[#FFB36B] bg-white shadow-md transform -translate-y-3">
-                  <div className="w-10 h-10 mx-auto mb-1">
+                <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl border-2 border-[#FFB36B] bg-white shadow-md transform -translate-y-2 sm:-translate-y-3 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 mx-auto mb-1">
                     <ClayTrophy3D className="w-full h-full" />
                   </div>
                   <UserAvatar
                     user={realLeaderboard[0]}
-                    className="w-12 h-12 rounded-full bg-[#FFE2D5] mx-auto border-2 border-[#FF765E]/40 mb-1 shadow-sm"
-                    textClassName="text-sm font-bold text-[#FF765E]"
+                    className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#FFE2D5] mx-auto border-2 border-[#FF765E]/40 mb-1 shadow-sm"
+                    textClassName="text-xs sm:text-sm font-bold text-[#FF765E]"
                     defaultInitials="VS"
                   />
-                  <div className="font-heading font-extrabold text-base truncate mt-1 text-[#25334A]">{realLeaderboard[0]?.displayName || '—'}</div>
-                  <div className="text-sm text-[#FF765E] font-bold">{realLeaderboard[0] ? `${realLeaderboard[0].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
-                  <div className="mt-2 py-1 px-3 rounded-full bg-[#FF765E] text-white text-[10px] font-bold uppercase tracking-wider shadow-sm">
-                    🥇 Champion
+                  <div className="font-heading font-extrabold text-xs sm:text-base truncate mt-1 text-[#25334A]">{realLeaderboard[0]?.displayName || '—'}</div>
+                  <div className="text-xs sm:text-sm text-[#FF765E] font-bold whitespace-nowrap">{realLeaderboard[0] ? `${realLeaderboard[0].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-1 px-2 sm:px-3 rounded-full bg-[#FF765E] text-white text-[9px] sm:text-[10px] font-bold uppercase tracking-wider shadow-sm inline-flex items-center justify-center gap-1 whitespace-nowrap max-w-full">
+                    <span>🥇</span>
+                    <span>Champion</span>
                   </div>
                 </div>
 
                 {/* 3rd Place: Bronze */}
-                <div className="p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm">
-                  <div className="text-2xl mb-1">🥉</div>
+                <div className="p-2.5 sm:p-4 rounded-2xl border transition-all bg-white border-[#F0E5DA] shadow-sm min-w-0">
+                  <div className="text-xl sm:text-2xl mb-1">🥉</div>
                   <UserAvatar
                     user={realLeaderboard[2]}
-                    className="w-10 h-10 rounded-full bg-[#FFF1E7] mx-auto border border-[#FFB36B]/30 mb-1"
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#FFF1E7] mx-auto border border-[#FFB36B]/30 mb-1"
                     textClassName="text-xs font-bold text-[#D9631E]"
                     defaultInitials="SJ"
                   />
-                  <div className="font-heading font-bold text-sm truncate text-[#25334A]">{realLeaderboard[2]?.displayName || '—'}</div>
-                  <div className="text-xs text-[#FF765E] font-bold">{realLeaderboard[2] ? `${realLeaderboard[2].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
-                  <div className="mt-2 py-0.5 rounded-lg bg-[#FFF1E7] text-[10px] font-bold text-[#D9631E]">
+                  <div className="font-heading font-bold text-xs sm:text-sm truncate text-[#25334A]">{realLeaderboard[2]?.displayName || '—'}</div>
+                  <div className="text-[11px] sm:text-xs text-[#FF765E] font-bold whitespace-nowrap">{realLeaderboard[2] ? `${realLeaderboard[2].reels?.toLocaleString() || 0} reels` : 'Open slot'}</div>
+                  <div className="mt-2 py-0.5 px-1.5 rounded-lg bg-[#FFF1E7] text-[9px] sm:text-[10px] font-bold text-[#D9631E] whitespace-nowrap">
                     #3 Rank
                   </div>
                 </div>
