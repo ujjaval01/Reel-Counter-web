@@ -137,23 +137,36 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchAdminApi = useCallback(async <T = any>(endpoint: string, options: RequestInit = {}): Promise<T> => {
     let token = idToken;
-    if (user && !token) {
+    if (user) {
       token = await user.getIdToken();
-      setIdToken(token);
+      if (token !== idToken) {
+        setIdToken(token);
+      }
     }
 
     if (!token) {
       throw new Error('Authentication required: No active admin token.');
     }
 
-    const headers = new Headers(options.headers || {});
-    headers.set('Authorization', `Bearer ${token}`);
-    headers.set('Content-Type', 'application/json');
+    const doFetch = async (bearerToken: string) => {
+      const headers = new Headers(options.headers || {});
+      headers.set('Authorization', `Bearer ${bearerToken}`);
+      headers.set('Content-Type', 'application/json');
+      return fetch(endpoint, { ...options, headers });
+    };
 
-    const res = await fetch(endpoint, {
-      ...options,
-      headers,
-    });
+    let res = await doFetch(token);
+
+    // If token still expired on server, force refresh once and retry
+    if ((res.status === 401 || res.status === 500) && user) {
+      const cloned = res.clone();
+      const errBody = await cloned.json().catch(() => null);
+      if (errBody?.error && String(errBody.error).includes('id-token-expired')) {
+        const freshToken = await user.getIdToken(true);
+        setIdToken(freshToken);
+        res = await doFetch(freshToken);
+      }
+    }
 
     const contentType = res.headers.get('content-type') || '';
     let data: any = null;
