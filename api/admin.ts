@@ -538,12 +538,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 0. VERIFY (Admin Authorization Check)
     // ==========================================
     if (route === 'verify') {
+      let avatar: any = null;
+      try {
+        const userDoc = await db.collection(usersCol).doc(decodedToken.uid).get();
+        if (userDoc.exists) {
+          const d = userDoc.data() || {};
+          avatar = {
+            ...sanitizeAvatar(d),
+            displayName: d.displayName || decodedToken.name || null,
+          };
+        }
+      } catch {}
+
       return res.status(200).json({
         success: true,
         isAdmin: true,
         uid: decodedToken.uid,
         email: decodedToken.email || null,
         name: decodedToken.name || null,
+        avatar,
       });
     }
 

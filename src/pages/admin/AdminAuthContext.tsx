@@ -15,6 +15,7 @@ interface AdminAuthContextType {
   loading: boolean;
   isAuthorized: boolean | null;
   unauthorizedEmail: string | null;
+  adminAvatar: any | null;
   error: string | null;
   isConfigured: boolean;
   loginWithGoogle: () => Promise<void>;
@@ -31,6 +32,7 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState<boolean>(true);
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
   const [unauthorizedEmail, setUnauthorizedEmail] = useState<string | null>(null);
+  const [adminAvatar, setAdminAvatar] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const verifyTokenWithBackend = async (token: string, currentUserEmail?: string | null): Promise<boolean> => {
@@ -46,6 +48,7 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
       if (res.ok && data?.isAdmin) {
         setIsAuthorized(true);
         setUnauthorizedEmail(null);
+        setAdminAvatar(data?.avatar || null);
         setError(null);
         return true;
       } else if (res.status === 403 || data?.isUnauthorized) {
@@ -190,6 +193,7 @@ export const AdminAuthProvider = ({ children }: { children: ReactNode }) => {
         loading,
         isAuthorized,
         unauthorizedEmail,
+        adminAvatar,
         error,
         isConfigured: isFirebaseConfigured,
         loginWithGoogle,

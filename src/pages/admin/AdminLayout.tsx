@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { navigate } from '../../router';
+import { UserAvatar } from '../../components/UserAvatar';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -89,11 +90,12 @@ const TABS: TabItem[] = [
 ];
 
 export default function AdminLayout() {
-  const { user, logout } = useAdminAuth();
+  const { user, adminAvatar, logout } = useAdminAuth();
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [istClock, setIstClock] = useState<string>('');
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>('');
+  const [profileImgError, setProfileImgError] = useState<boolean>(false);
 
   // Cache store for views to avoid repeated Firestore fetches when switching tabs
   const [tabCache, setTabCache] = useState<Record<string, any>>({});
@@ -116,6 +118,11 @@ export default function AdminLayout() {
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  // Reset profile image error state when user changes
+  useEffect(() => {
+    setProfileImgError(false);
+  }, [user]);
 
   const handleGlobalRefresh = () => {
     // Clear cache for current tab to force refetch
@@ -203,15 +210,20 @@ export default function AdminLayout() {
         <div className="p-4 border-t border-[#F0E5DA] bg-[#FFFDF9] space-y-3 shrink-0">
           {/* Admin User Chip */}
           <div className="flex items-center gap-2.5 px-2">
-            <div className="w-9 h-9 rounded-full bg-[#FFE2D5] border border-[#FF765E]/30 flex items-center justify-center text-xs font-heading font-extrabold text-[#FF765E] shrink-0 overflow-hidden shadow-sm">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt="" className="w-full h-full object-cover" />
-              ) : (
-                user?.email ? user.email.charAt(0).toUpperCase() : 'A'
-              )}
-            </div>
+            <UserAvatar
+              user={
+                adminAvatar || {
+                  googlePhotoUrl: user?.photoURL || null,
+                  displayName: user?.displayName || null,
+                  username: user?.email || null,
+                }
+              }
+              className="w-9 h-9 rounded-full bg-[#FFE2D5] border border-[#FF765E]/30 shadow-sm"
+              textClassName="text-xs font-heading font-extrabold text-[#FF765E]"
+              defaultInitials={user?.email ? user.email.charAt(0).toUpperCase() : 'A'}
+            />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-heading font-extrabold text-[#25334A] truncate">{user?.displayName || 'Administrator'}</p>
+              <p className="text-xs font-heading font-extrabold text-[#25334A] truncate">{adminAvatar?.displayName || user?.displayName || 'Administrator'}</p>
               <p className="text-[10px] text-[#687386] truncate font-medium">{user?.email || 'Owner Account'}</p>
             </div>
           </div>
