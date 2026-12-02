@@ -2,10 +2,11 @@ import { AdminAuthProvider, useAdminAuth } from './AdminAuthContext';
 import AdminLogin from './AdminLogin';
 import AdminLayout from './AdminLayout';
 import UnauthorizedModal from './UnauthorizedModal';
+import SessionLockModal from './SessionLockModal';
 import { RefreshCw } from 'lucide-react';
 
 function AdminGate() {
-  const { user, idToken, loading, isAuthorized, unauthorizedEmail, error, logout } = useAdminAuth();
+  const { user, idToken, loading, isAuthorized, unauthorizedEmail, isSessionLocked, unlockSession, error, logout } = useAdminAuth();
 
   // Initial Auth Loading
   if (loading) {
@@ -47,6 +48,17 @@ function AdminGate() {
           Checking Security Credentials...
         </p>
       </div>
+    );
+  }
+
+  // If 1+ hour elapsed since login, require time-based passcode verification
+  if (isSessionLocked) {
+    return (
+      <SessionLockModal
+        email={user.email}
+        onUnlock={unlockSession}
+        onLogout={logout}
+      />
     );
   }
 
