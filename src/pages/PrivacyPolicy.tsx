@@ -36,7 +36,7 @@ export default function PrivacyPolicy() {
       title="Privacy Policy"
       description="Official, audit-based Privacy Policy for Reel Counter (com.uv.reelcounter) by Ujjaval Saini. Transparent disclosures covering our on-device Accessibility Service, floating overlay, local focus mode, guest mode storage, and optional Google Sign-In with Firebase."
       effectiveDate="November 04, 2026"
-      lastUpdated="November 11, 2026"
+      lastUpdated="December 02, 2026"
     >
       {/* 4 CORE ARCHITECTURE HIGHLIGHT CARDS */}
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -79,11 +79,11 @@ export default function PrivacyPolicy() {
         <div className={`${cardClasses} flex flex-col justify-between hover:border-[#FF765E]/50 transition-colors`}>
           <div className="space-y-2">
             <div className="w-10 h-10 rounded-xl bg-[#FFE2D5] text-[#FF765E] flex items-center justify-center font-bold">
-              <EyeOff className="w-5 h-5" />
+              <Smartphone className="w-5 h-5" />
             </div>
-            <h3 className={`font-bold text-sm ${headingClasses}`}>No Ad Trackers</h3>
+            <h3 className={`font-bold text-sm ${headingClasses}`}>Ads & Crash Diagnostics</h3>
             <p className="text-xs leading-relaxed text-[#687386]">
-              Static audit verified no AdMob, advertising SDKs, Firebase Analytics, or Crashlytics in the inspected project.
+              Uses Google AdMob (banners & native ads) and Firebase Crashlytics for crash stability. Accessibility and Focus Mode data are never sent to AdMob.
             </p>
           </div>
         </div>
@@ -247,6 +247,18 @@ export default function PrivacyPolicy() {
                   <td className="p-3.5">Firebase Cloud Firestore</td>
                   <td className="p-3.5">Cross-device sync, Battle Mode, leaderboards</td>
                 </tr>
+                <tr>
+                  <td className="p-3.5 font-semibold text-[#FF765E]">Advertising Data (AdMob)</td>
+                  <td className="p-3.5">Google Advertising ID (AAID), IP address, device/OS info, ad interactions &amp; diagnostics</td>
+                  <td className="p-3.5">Google AdMob SDK</td>
+                  <td className="p-3.5">Serving &amp; measuring banner/native ads, fraud prevention</td>
+                </tr>
+                <tr>
+                  <td className="p-3.5 font-semibold text-[#FF765E]">Diagnostics &amp; Messaging</td>
+                  <td className="p-3.5">Crash stack traces, device model/OS, FCM push token, Remote Config fetch</td>
+                  <td className="p-3.5">Firebase Crashlytics, FCM &amp; Remote Config</td>
+                  <td className="p-3.5">Fixing app crashes, delivering reminders, updating detection rules</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -288,9 +300,11 @@ export default function PrivacyPolicy() {
               <li>Device contacts or address books.</li>
               <li>Camera or microphone audio/video recordings.</li>
               <li>Photos, images, or media library contents.</li>
-              <li>Google Advertising ID (AAID).</li>
-              <li>AdMob, Firebase Analytics, or Crashlytics tracking data.</li>
+              <li>Screen content, private chats, or typed text from tracked applications.</li>
             </ul>
+            <p className="text-xs text-[#687386] pt-2 border-t border-[#F0E5DA]">
+              Note: Google AdMob processes the Google Advertising ID (AAID), device identifiers, IP-based coarse location, and ad diagnostic signals solely for advertising and measurement. Firebase Analytics is not used.
+            </p>
           </div>
         </div>
       </section>
@@ -535,12 +549,13 @@ export default function PrivacyPolicy() {
             <li><strong>Cloud Synchronization:</strong> Associating aggregate counts with your Firebase UID so your statistics persist across device switches (for signed-in users).</li>
             <li><strong>Social & Competitive Features:</strong> Enabling Battle Mode matchups and displaying public gamer tags and scores on leaderboards (for signed-in users).</li>
             <li><strong>Preferences:</strong> Remembering your floating overlay position and visual display preferences.</li>
+            <li><strong>Advertising &amp; App Stability:</strong> Displaying non-intrusive banner and native advertisements via Google AdMob, and diagnosing crashes via Firebase Crashlytics.</li>
           </ul>
 
           <div className="p-4 rounded-2xl bg-[#FFF8EF] border border-[#F0E5DA] flex items-center gap-3">
             <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
             <span className="text-xs font-semibold text-[#25334A]">
-              We do not sell or rent users' personal information. We do not use your information for advertising profiling or commercial data resale.
+              We do not sell or rent users' personal information. Accessibility events and local reel counts are never used to build ad profiles or shared with advertisers.
             </span>
           </div>
         </div>
@@ -558,14 +573,20 @@ export default function PrivacyPolicy() {
         </div>
         <div className={subtextClasses}>
           <p className="mb-3">
-            Reel Counter integrates with specific third-party infrastructure providers to support authentication and cloud storage:
+            Reel Counter integrates with the following third-party infrastructure providers to support authentication, cloud storage, crash diagnostics, push notifications, configuration updates, and advertising:
           </p>
           <ul className="list-disc list-inside space-y-1.5 pl-2 text-xs text-[#4A5568] mb-4">
             <li>
-              <strong>Google Play Services:</strong> Used on Android for Google Sign-In authentication.
+              <strong>Google Play Services:</strong> Google Sign-In authentication and Credential Manager.
             </li>
             <li>
-              <strong>Firebase Authentication & Cloud Firestore (Google LLC):</strong> Cloud infrastructure used to authenticate users and store synchronized statistics.
+              <strong>Firebase Authentication &amp; Cloud Firestore (Google LLC):</strong> Optional account sign-in, cloud sync, leaderboards, and Battle Mode.
+            </li>
+            <li>
+              <strong>Firebase Crashlytics, Cloud Messaging (FCM) &amp; Remote Config (Google LLC):</strong> Crash diagnostics, optional push notifications, and configuration updates.
+            </li>
+            <li>
+              <strong>Google AdMob (Google LLC):</strong> Displays banner ads (Home, Battle, Dashboard, Settings, Profile) and native ads (Dashboard, Leaderboard). AdMob may collect and process Advertising ID (AAID), IP address, device info, and ad interaction data under <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer" className="text-[#FF765E] hover:underline inline-flex items-center gap-1">Google's Privacy Policy <ExternalLink className="w-3 h-3" /></a> (<a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer" className="text-[#FF765E] hover:underline">How Google uses information from sites or apps that use our services</a>).
             </li>
           </ul>
 
@@ -574,16 +595,12 @@ export default function PrivacyPolicy() {
               Data Sharing Disclosures
             </h3>
             <p className="text-xs text-[#4A5568] leading-relaxed">
-              Google/Firebase services process information required for authentication and cloud synchronization in accordance with the <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="text-[#FF765E] hover:underline inline-flex items-center gap-1">Google Privacy Policy <ExternalLink className="w-3 h-3" /></a>.
+              Google/Firebase services process information required for authentication, cloud synchronization, crash diagnostics, and advertising in accordance with the <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="text-[#FF765E] hover:underline inline-flex items-center gap-1">Google Privacy Policy <ExternalLink className="w-3 h-3" /></a>.
             </p>
             <p className="text-xs text-[#4A5568] leading-relaxed">
-              We do not sell or rent personal information. While we do not share data with commercial advertisers, we do not make an absolute claim that information is never shared with third parties: data is processed by Google/Firebase infrastructure as necessary to operate account features, and information may be disclosed if strictly required to comply with applicable laws, court orders, or enforceable governmental requests.
+              We do not sell or rent personal information. While we do not share data with commercial advertisers beyond what AdMob processes for ad delivery and measurement, we do not make an absolute claim that information is never shared with third parties: data is processed by Google/Firebase infrastructure as necessary to operate account features, and information may be disclosed if strictly required to comply with applicable laws, court orders, or enforceable governmental requests.
             </p>
           </div>
-
-          <p className="text-xs text-[#687386]">
-            <strong>Absence of Third-Party Ad Networks:</strong> The static codebase audit did not identify AdMob, advertising SDKs, Firebase Analytics, or Crashlytics in the inspected project.
-          </p>
         </div>
       </section>
 
@@ -669,6 +686,7 @@ export default function PrivacyPolicy() {
             <li><strong>Revoke Overlay Permission:</strong> Turn off "Display over other apps" at any time in Android settings.</li>
             <li><strong>Clear Local Data:</strong> Clear all local counts, focus timer state, and preferences via <code className="font-mono text-xs text-[#FF765E]">Android Settings &gt; Apps &gt; Reel Counter &gt; Storage &gt; Clear Data</code> or by uninstalling the application.</li>
             <li><strong>Sign Out:</strong> Signed-in users can disconnect their Google account in the app settings to stop further cloud synchronization on that device.</li>
+            <li><strong>Opt Out / Reset Advertising ID:</strong> You can limit ad personalization, reset, or delete your Advertising ID at any time via Android Settings &gt; Privacy &gt; Ads (or Google Settings &gt; Ads).</li>
           </ul>
 
           <div className="p-5 rounded-2xl border border-[#F0E5DA] bg-white space-y-2">
@@ -676,7 +694,7 @@ export default function PrivacyPolicy() {
               Account and Cloud Data Deletion
             </h3>
             <p className="text-xs text-[#4A5568] leading-relaxed">
-              Users can request permanent deletion of their account and all associated cloud data (profile, stats, and battle history) at any time by submitting our dedicated <Link to="/delete-account" className="text-[#FF765E] font-semibold underline hover:text-[#25334A]">Account Deletion Request Page</Link> or by emailing <a href="mailto:sainiujvl@gmail.com" className="text-[#FF765E] font-mono hover:underline font-medium">sainiujvl@gmail.com</a> with their registered email address or User ID. All data will be permanently deleted from our servers within 30 days.
+              Users can request permanent deletion of their account and all associated cloud data (profile, stats, and battle history) at any time by submitting our dedicated <Link to="/delete-account" className="text-[#FF765E] font-semibold underline hover:text-[#25334A]">Account Deletion Request Page</Link> or by emailing <a href="mailto:sainiujvl@gmail.com" className="text-[#FF765E] font-mono hover:underline font-medium">sainiujvl@gmail.com</a> with their registered email address or User ID. Signed-in users can also permanently delete their account directly inside the app via <code className="font-mono text-xs text-[#FF765E]">Settings &gt; Delete Account</code>. All data will be permanently deleted from our servers within 30 days.
             </p>
           </div>
         </div>

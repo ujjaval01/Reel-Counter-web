@@ -1394,7 +1394,7 @@ export default function App() {
           </div>
 
           <div className="text-xs text-[#687386] font-medium">
-            Requires Android 8.0 or later • 100% Free to use
+            Requires Android 8.0 or later • Free to use (ad-supported)
           </div>
 
         </div>
