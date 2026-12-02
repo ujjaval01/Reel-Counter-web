@@ -16,7 +16,7 @@ export default function SessionLockModal({ email, onUnlock, onLogout }: SessionL
     e.preventDefault();
     const cleaned = passcode.replace(/\D/g, '').slice(0, 4);
     if (cleaned.length !== 4) {
-      setError('Please enter a 4-digit time passcode (e.g. 2326 or 0101).');
+      setError('Please enter your 4-digit passcode.');
       return;
     }
 
@@ -25,7 +25,7 @@ export default function SessionLockModal({ email, onUnlock, onLogout }: SessionL
     try {
       const ok = await onUnlock(cleaned);
       if (!ok) {
-        setError('Incorrect passcode. Enter the current 24-hour IST time (HHMM).');
+        setError('Incorrect passcode. Please try again.');
       }
     } catch (err: any) {
       setError(err?.message || 'Verification failed. Please try again.');
@@ -66,7 +66,7 @@ export default function SessionLockModal({ email, onUnlock, onLogout }: SessionL
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-heading font-bold text-[#25334A] mb-1.5">
-              Time Passcode (HHMM)
+              Admin Passcode
             </label>
             <input
               type="password"
