@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { 
-  TrendingUp, RefreshCw, AlertCircle, ShieldCheck, UserX, 
-  Calendar, Clock, Smartphone, Sparkles, Flame 
+import {
+  TrendingUp, RefreshCw, AlertCircle, ShieldCheck, UserX,
+  Calendar, Clock, Smartphone, Sparkles, Flame, MousePointer
 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { Skeleton } from './AdminSkeleton';
@@ -32,6 +32,9 @@ export default function GrowthView({ cache, setCache }: GrowthViewProps) {
       setLoading(false);
     }
   };
+
+  // Tooltip state for SVG chart
+  const [hoveredPoint, setHoveredPoint] = useState<{ x: number; y: number; date: string; count: number } | null>(null);
 
   useEffect(() => {
     if (!cache) {
@@ -75,24 +78,28 @@ export default function GrowthView({ cache, setCache }: GrowthViewProps) {
   const chartHeight = 160;
   const chartWidth = 600;
   const paddingX = 30;
-  const paddingY = 20;
+  const paddingY = 35; // Increased top padding to accommodate tooltip
+
+  // For SVG chart: use chronological order (oldest left, newest right)
+  // timeline from API is descending (newest first), so reverse for chart
+  const chartTimeline = [...timeline].reverse();
 
   let points: { x: number; y: number; date: string; count: number }[] = [];
   let pathD = '';
   let areaD = '';
 
-  if (timeline.length > 0) {
-    const counts = timeline.map((t) => t.count);
+  if (chartTimeline.length > 0) {
+    const counts = chartTimeline.map((t) => t.count);
     const maxCount = Math.max(...counts, 5);
     const minCount = 0;
     const range = maxCount - minCount || 1;
 
     const effectiveWidth = chartWidth - paddingX * 2;
     const effectiveHeight = chartHeight - paddingY * 2;
-    const step = timeline.length > 1 ? effectiveWidth / (timeline.length - 1) : 0;
+    const step = chartTimeline.length > 1 ? effectiveWidth / (chartTimeline.length - 1) : 0;
 
-    points = timeline.map((item, idx) => {
-      const x = paddingX + (timeline.length === 1 ? effectiveWidth / 2 : idx * step);
+    points = chartTimeline.map((item, idx) => {
+      const x = paddingX + (chartTimeline.length === 1 ? effectiveWidth / 2 : idx * step);
       const y = chartHeight - paddingY - ((item.count - minCount) / range) * effectiveHeight;
       return { x, y, date: item.date, count: item.count };
     });
@@ -168,11 +175,13 @@ export default function GrowthView({ cache, setCache }: GrowthViewProps) {
             <Skeleton className="h-40 w-full rounded-2xl" />
           </div>
         ) : points.length > 0 ? (
-          <div className="w-full overflow-hidden">
+          <div className="w-full relative pb-8"> {/* Extra bottom padding for tooltip space */}
+            {/* SVG Chart */}
             <svg
               viewBox={`0 0 ${chartWidth} ${chartHeight}`}
               className="w-full h-44 overflow-visible"
               preserveAspectRatio="none"
+              onMouseLeave={() => setHoveredPoint(null)}
             >
               <defs>
                 <linearGradient id="growthAreaGradient" x1="0" y1="0" x2="0" y2="1">
@@ -195,17 +204,59 @@ export default function GrowthView({ cache, setCache }: GrowthViewProps) {
               {/* Data Points */}
               {points.map((p, idx) => (
                 <g key={idx} className="group">
-                  <circle cx={p.x} cy={p.y} r="4.5" fill="#FFFFFF" stroke="#FF765E" strokeWidth="2.5" className="transition-all hover:scale-150" />
-                  <title>{`${p.date}: ${p.count} registrations`}</title>
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r="4.5"
+                    fill="#FFFFFF"
+                    stroke="#FF765E"
+                    strokeWidth="2.5"
+                    className="transition-all hover:scale-150 cursor-pointer"
+                    onMouseEnter={() => setHoveredPoint(p)}
+                    onFocus={() => setHoveredPoint(p)}
+                  />
+                  {/* Vertical hover line for better UX */}
+                  {hoveredPoint?.date === p.date && (
+                    <line
+                      x1={p.x}
+                      y1={paddingY}
+                      x2={p.x}
+                      y2={chartHeight - paddingY}
+                      stroke="#FF765E"
+                      strokeWidth="1"
+                      strokeDasharray="4 4"
+                      opacity="0.5"
+                    />
+                  )}
                 </g>
               ))}
             </svg>
 
+            {/* Tooltip overlay (rendered as HTML overlay for stable positioning - no blinking!) */}
+            {hoveredPoint && (
+              <div
+                className="absolute pointer-events-none z-10 transition-opacity duration-100"
+                style={{
+                  left: `${(hoveredPoint.x / chartWidth) * 100}%`,
+                  top: `${(hoveredPoint.y / chartHeight) * 100}%`,
+                  transform: hoveredPoint.y < chartHeight * 0.35
+                    ? 'translate(-50%, 10%)'  // Flip down when near top
+                    : 'translate(-50%, -110%)',
+                }}
+              >
+                <div className={`bg-[#25334A] text-white px-3 py-1.5 rounded-lg shadow-lg text-xs font-mono whitespace-nowrap border border-[#FF765E]/30 ${hoveredPoint.y < chartHeight * 0.35 ? 'mt-2' : 'mb-2'}`}>
+                  <div className="font-medium">{hoveredPoint.date}</div>
+                  <div className="text-[#FF765E] font-bold">{hoveredPoint.count} registrations</div>
+                </div>
+                <div className={`w-0.5 h-3 bg-[#FF765E] mx-auto ${hoveredPoint.y < chartHeight * 0.35 ? '-mt-1.5' : '-mt-0.5'}`} />
+              </div>
+            )}
+
             {/* Date Range Footer */}
             <div className="flex items-center justify-between text-[11px] text-[#687386] font-mono pt-2 border-t border-[#F0E5DA]">
-              <span>{points[0]?.date}</span>
-              <span className="text-[#25334A] font-heading font-extrabold">Active Growth Curve</span>
               <span>{points[points.length - 1]?.date}</span>
+              <span className="text-[#25334A] font-heading font-extrabold">Active Growth Curve</span>
+              <span>{points[0]?.date}</span>
             </div>
           </div>
         ) : (

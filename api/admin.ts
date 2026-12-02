@@ -1169,9 +1169,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (d.isAnonymous || !d.googlePhotoUrl) anon++;
         else google++;
 
-        // Track App Version
-        const ver = String(d.appVersion || d.version || (d.isAnonymous ? 'v1.0.1' : 'v1.0.2')).trim();
-        versionCounts[ver] = (versionCounts[ver] || 0) + 1;
+        // Track App Version - only use actual version fields from DB, no hardcoded fallbacks
+        const ver = String(d.appVersion || d.version || '').trim();
+        if (ver) {
+          versionCounts[ver] = (versionCounts[ver] || 0) + 1;
+        }
 
         // Track Timeline Date
         const timeVal = d.createdAt || d.updatedAt;
@@ -1196,7 +1198,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
 
       const timeline = Object.entries(daily)
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([a], [b]) => b.localeCompare(a)) // Descending: today first, then yesterday, etc.
         .map(([date, count]) => ({ date, count }));
 
       // Calculate Version Percentages
