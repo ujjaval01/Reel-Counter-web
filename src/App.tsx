@@ -940,54 +940,6 @@ export default function App() {
 
           </div>
 
-          {/* REAL WIDGETS & FLOATING OVERLAY SHOWCASE */}
-          <div className="p-8 sm:p-12 rounded-3xl bg-gradient-to-br from-[#FFFDF9] via-white to-[#FFF8EF] border border-[#F0E5DA] shadow-[0_15px_35px_-10px_rgba(37,51,74,0.06)] overflow-hidden">
-            <div className="grid lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-5 space-y-4">
-                <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E4F5EE] text-[#2D8A78] text-xs font-heading font-extrabold uppercase tracking-wider">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Live Floating Bubble & Android Widgets
-                </span>
-                <h3 className="text-2xl sm:text-4xl font-heading font-extrabold text-[#25334A] tracking-tight">
-                  Track Reels In Real-Time Without Opening The App
-                </h3>
-                <p className="text-sm text-[#687386] leading-relaxed">
-                  ReelCounter’s discreet floating bubble rests quietly in the corner of your screen while you browse Instagram, YouTube Shorts, or Facebook. Glance at your current count instantly, or place mindful widgets directly on your Android home screen.
-                </p>
-                <div className="pt-2 flex flex-wrap gap-3 text-xs font-heading font-bold text-[#25334A]">
-                  <span className="px-3.5 py-2 rounded-2xl bg-white border border-[#F0E5DA] shadow-sm flex items-center gap-2">
-                    <Check className="w-4 h-4 text-[#45BFA8]" /> Floating Screen Bubble
-                  </span>
-                  <span className="px-3.5 py-2 rounded-2xl bg-white border border-[#F0E5DA] shadow-sm flex items-center gap-2">
-                    <Check className="w-4 h-4 text-[#45BFA8]" /> Home Screen Widgets
-                  </span>
-                  <span className="px-3.5 py-2 rounded-2xl bg-white border border-[#F0E5DA] shadow-sm flex items-center gap-2">
-                    <Check className="w-4 h-4 text-[#45BFA8]" /> Zero Battery Drain
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 flex justify-center">
-                <div 
-                  onClick={() => setLightboxImg({ src: '/widgets.png', title: 'Android Home Screen Widgets & Live Floating Overlay' })}
-                  className="rounded-2xl overflow-hidden border border-[#F0E5DA] shadow-xl hover:scale-[1.02] transition-transform duration-300 bg-[#FFF8EF] cursor-pointer group relative"
-                  title="Click to view full resolution"
-                >
-                  <img 
-                    src="/widgets.png" 
-                    alt="ReelCounter Android Floating Counter and Widgets" 
-                    className="w-full h-auto object-cover max-h-[380px]" 
-                  />
-                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
-                    <span className="px-3.5 py-1.5 rounded-full bg-white/95 text-[#25334A] text-xs font-heading font-bold shadow-md flex items-center gap-1.5">
-                      <ZoomIn className="w-3.5 h-3.5 text-[#FF765E]" /> View Full Size
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
       </section>
 
