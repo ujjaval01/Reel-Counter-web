@@ -23,6 +23,12 @@ import {
   ClayShield3D,
 } from './components/Clay3DIcons';
 
+const GooglePlayIcon = ({ className = 'w-4 h-4' }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-.998.609-1.34zM14.853 13.06l2.976 2.976-9.826 5.569 6.85-8.545zm3.947-3.947l2.587 1.466c.818.464.818 1.378 0 1.842l-2.587 1.466L15.914 12l2.886-2.887zM8.003 2.395l9.826 5.569-2.976 2.976-6.85-8.545z" />
+  </svg>
+);
+
 const DEFAULT_GLOBAL_LEADERBOARD = [
   { rank: 1, id: '1', displayName: 'Vanshika Saini', username: 'vanshika_saini', reels: 3724, primaryPlatform: 'Instagram', avatarUrl: '/avatars/ch_1.png', avatarId: 'ch_1', avatarType: 'CHARACTER_DRAWABLE', avatarEmoji: null },
   { rank: 2, id: '2', displayName: 'Arun Saini', username: 'arun_saini', reels: 2806, primaryPlatform: 'Instagram', avatarUrl: null, avatarEmoji: '⚡' },
@@ -206,9 +212,10 @@ export default function App() {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMobileMenuOpen(false)} 
-                className="block w-full text-center py-3.5 rounded-full font-heading font-bold text-white bg-[#FF765E] shadow-md shadow-[#FF765E]/30"
+                className="flex items-center justify-center gap-2 w-full text-center py-3.5 rounded-full font-heading font-bold text-white bg-[#FF765E] shadow-md shadow-[#FF765E]/30"
               >
-                Get ReelCounter Free
+                <GooglePlayIcon className="w-4 h-4" />
+                <span>Get it on Google Play</span>
               </a>
             </div>
           </div>
@@ -256,8 +263,8 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto px-8 py-4 rounded-full font-heading font-bold text-base text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-[0_8px_20px_rgba(255,118,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] hover:-translate-y-0.5 active:translate-y-0.5 transition-all text-center flex items-center justify-center gap-2.5"
                 >
-                  <span>Get ReelCounter</span>
-                  <ArrowRight className="w-5 h-5" />
+                  <GooglePlayIcon className="w-5 h-5" />
+                  <span>Get it on Google Play</span>
                 </a>
                 <a 
                   href="#preview" 
@@ -1378,10 +1385,10 @@ export default function App() {
               href={PLAY_STORE_URL} 
               target="_blank" 
               rel="noopener noreferrer"
-              className="px-9 py-4 rounded-full font-heading font-bold text-base text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-[0_8px_20px_rgba(255,118,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] hover:-translate-y-0.5 active:translate-y-0.5 transition-all flex items-center gap-2"
+              className="px-9 py-4 rounded-full font-heading font-bold text-base text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-[0_8px_20px_rgba(255,118,94,0.4),inset_0_1px_1px_rgba(255,255,255,0.4)] hover:-translate-y-0.5 active:translate-y-0.5 transition-all flex items-center gap-2.5"
             >
-              <span>Get ReelCounter on Google Play</span>
-              <ArrowRight className="w-5 h-5" />
+              <GooglePlayIcon className="w-5 h-5" />
+              <span>Get it on Google Play</span>
             </a>
             <a 
               href="#preview"
