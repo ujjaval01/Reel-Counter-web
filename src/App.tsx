@@ -178,8 +178,8 @@ export default function App() {
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-heading font-bold text-sm text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-[0_6px_16px_rgba(255,118,94,0.35),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:-translate-y-0.5 active:translate-y-0.5 transition-all"
             >
-              Get the App
-              <ArrowRight className="w-4 h-4" />
+              <GooglePlayIcon className="w-4 h-4" />
+              <span>Get the App</span>
             </a>
 
             {/* Mobile Menu Button */}

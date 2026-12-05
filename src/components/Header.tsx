@@ -66,8 +66,10 @@ export default function Header({ mobileMenuOpen, onToggleMobileMenu }: HeaderPro
             rel="noopener noreferrer"
             className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-heading font-bold text-sm text-white bg-gradient-to-b from-[#FF7E67] to-[#FF6F56] shadow-[0_6px_16px_rgba(255,118,94,0.35),inset_0_1px_1px_rgba(255,255,255,0.35)] hover:-translate-y-0.5 active:translate-y-0.5 transition-all focus:outline-none focus:ring-2 focus:ring-[#FF765E]"
           >
-            Get the App
-            <ArrowRight className="w-4 h-4" />
+            <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+              <path d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-.998.609-1.34zM14.853 13.06l2.976 2.976-9.826 5.569 6.85-8.545zm3.947-3.947l2.587 1.466c.818.464.818 1.378 0 1.842l-2.587 1.466L15.914 12l2.886-2.887zM8.003 2.395l9.826 5.569-2.976 2.976-6.85-8.545z" />
+            </svg>
+            <span>Get the App</span>
           </a>
 
           {/* MOBILE MENU BUTTON */}

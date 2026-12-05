@@ -101,8 +101,10 @@ export default function LegalLayout({
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-bold text-sm text-white bg-[#FF765E] hover:bg-[#F4654C] shadow-sm transition-all hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#FF765E]"
             >
-              Get App
-              <ArrowRight className="w-4 h-4" />
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+                <path d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-.998.609-1.34zM14.853 13.06l2.976 2.976-9.826 5.569 6.85-8.545zm3.947-3.947l2.587 1.466c.818.464.818 1.378 0 1.842l-2.587 1.466L15.914 12l2.886-2.887zM8.003 2.395l9.826 5.569-2.976 2.976-6.85-8.545z" />
+              </svg>
+              <span>Get App</span>
             </a>
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -133,9 +135,12 @@ export default function LegalLayout({
               target="_blank" 
               rel="noopener noreferrer" 
               onClick={() => setMobileMenuOpen(false)} 
-              className="block w-full text-center py-3 rounded-full font-bold text-white bg-[#FF765E]"
+              className="flex items-center justify-center gap-2 w-full text-center py-3 rounded-full font-bold text-white bg-[#FF765E]"
             >
-              Get App
+              <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4" aria-hidden="true">
+                <path d="M3.609 1.814L13.792 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.34V3.154c0-.517.224-.998.609-1.34zM14.853 13.06l2.976 2.976-9.826 5.569 6.85-8.545zm3.947-3.947l2.587 1.466c.818.464.818 1.378 0 1.842l-2.587 1.466L15.914 12l2.886-2.887zM8.003 2.395l9.826 5.569-2.976 2.976-6.85-8.545z" />
+              </svg>
+              <span>Get App</span>
             </a>
           </div>
         )}
