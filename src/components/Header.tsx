@@ -1,4 +1,4 @@
-import { Menu, X, ArrowRight } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from './Link';
 import { useHiddenAdminTrigger } from '../lib/useHiddenAdminTrigger';
 

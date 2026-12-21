@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from './Link';
 import Footer from './Footer';
-import { ChevronRight, ArrowUp, Menu, X, ArrowRight, Shield } from 'lucide-react';
+import { ChevronRight, ArrowUp, Menu, X, Shield } from 'lucide-react';
 
 interface LegalLayoutProps {
   title: string;

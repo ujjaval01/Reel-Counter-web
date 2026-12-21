@@ -653,70 +653,64 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const page = Math.max(parseInt(getQueryParam(req, 'page', '1'), 10) || 1, 1);
       const search = getQueryParam(req, 'search', '').trim().toLowerCase();
       const rawSortBy = getQueryParam(req, 'sortBy', 'totalReels');
-      const ALLOWED_SORT_FIELDS = ['totalReels', 'todayReels', 'weeklyReels', 'createdAt', 'updatedAt'];
+      const ALLOWED_SORT_FIELDS = [
+        'totalReels',
+        'todayReels',
+        'weeklyReels',
+        'createdAt',
+        'updatedAt',
+        'instagramTotal',
+        'youtubeTotal',
+        'facebookTotal',
+        'snapchatTotal',
+      ];
       const sortBy = ALLOWED_SORT_FIELDS.includes(rawSortBy) ? rawSortBy : 'totalReels';
       const order = getQueryParam(req, 'order', 'desc') === 'asc' ? 'asc' : 'desc';
+      const filter = getQueryParam(req, 'filter', 'all').trim().toLowerCase();
 
-      const totalCount = (await db.collection(usersCol).count().get()).data().count;
+      const toTimestampMs = (val: any): number => {
+        if (!val) return 0;
+        if (typeof val === 'number') return val;
+        if (typeof val?.toMillis === 'function') return val.toMillis();
+        const parsed = Date.parse(String(val));
+        return isNaN(parsed) ? 0 : parsed;
+      };
 
-      if (search) {
-        const snap = await db.collection(usersCol).limit(500).get();
-        const allMatched: any[] = [];
-
-        snap.forEach((doc) => {
-          const d = doc.data();
-          const username = String(d.username || d.searchKey || '').toLowerCase();
-          const displayName = String(d.displayName || '').toLowerCase();
-          const email = String(d.email || '').toLowerCase();
-
-          if (username.includes(search) || displayName.includes(search) || email.includes(search)) {
-            const avatarInfo = sanitizeAvatar(d);
-            allMatched.push({
-              id: doc.id,
-              uid: d.uid || doc.id,
-              username: d.username || d.searchKey || doc.id.slice(0, 8),
-              displayName: d.displayName || d.username || 'User',
-              email: d.email || null,
-              avatarId: avatarInfo.avatarId,
-              avatarType: avatarInfo.avatarType,
-              avatarEmoji: avatarInfo.avatarEmoji,
-              avatarUrl: avatarInfo.avatarUrl,
-              totalReels: Number(d.totalReels) || 0,
-              todayReels: Number(d.todayReels) || 0,
-              weeklyReels: Number(d.weeklyReels) || 0,
-              todayDate: d.todayDate || null,
-              instagramTotal: Number(d.instagramTotal) || 0,
-              youtubeTotal: Number(d.youtubeTotal) || 0,
-              facebookTotal: Number(d.facebookTotal) || 0,
-              snapchatTotal: Number(d.snapchatTotal) || 0,
-              isAnonymous: d.isAnonymous ?? !d.googlePhotoUrl,
-              hiddenFromLeaderboard: Boolean(d.hiddenFromLeaderboard),
-              isBanned: Boolean(d.isBanned),
-              createdAt: formatTime(d.createdAt || d.updatedAt),
-              updatedAt: formatTime(d.updatedAt),
-            });
-          }
-        });
-
-        const startIndex = (page - 1) * limit;
-        return res.status(200).json({
-          success: true,
-          users: allMatched.slice(startIndex, startIndex + limit),
-          total: allMatched.length,
-          page,
-          limit,
-          hasMore: startIndex + limit < allMatched.length,
-        });
-      }
-
-      const offset = (page - 1) * limit;
-      const snap = await db.collection(usersCol).orderBy(sortBy, order).offset(offset).limit(limit).get();
-      const users: any[] = [];
+      const snap = await db.collection(usersCol).limit(500).get();
+      const allUsers: any[] = [];
 
       snap.forEach((doc) => {
         const d = doc.data();
+        const username = String(d.username || d.searchKey || '').toLowerCase();
+        const displayName = String(d.displayName || '').toLowerCase();
+        const email = String(d.email || '').toLowerCase();
+        const uid = String(d.uid || doc.id).toLowerCase();
+
+        if (search && !username.includes(search) && !displayName.includes(search) && !email.includes(search) && !uid.includes(search)) {
+          return;
+        }
+
+        const isAnonymous = Boolean(d.isAnonymous ?? !d.googlePhotoUrl);
+        const validTodayReels = getValidTodayCount(d);
+        const validWeeklyReels = getValidWeeklyCount(d);
+        const hiddenFromLeaderboard = Boolean(d.hiddenFromLeaderboard);
+        const isBanned = Boolean(d.isBanned);
+
+        if (filter === 'google' && isAnonymous) return;
+        if (filter === 'anon' && !isAnonymous) return;
+        if (filter === 'active_today' && validTodayReels <= 0) return;
+        if (filter === 'banned' && !isBanned) return;
+        if (filter === 'hidden' && !hiddenFromLeaderboard) return;
+        if (filter === 'has_email' && !d.email) return;
+
+        const createdMs =
+          toTimestampMs(d.createdAt) ||
+          (doc.createTime ? doc.createTime.toMillis() : 0) ||
+          toTimestampMs(d.updatedAt);
+        const updatedMs = toTimestampMs(d.updatedAt) || createdMs;
+
         const avatarInfo = sanitizeAvatar(d);
-        users.push({
+        allUsers.push({
           id: doc.id,
           uid: d.uid || doc.id,
           username: d.username || d.searchKey || doc.id.slice(0, 8),
@@ -727,28 +721,220 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           avatarEmoji: avatarInfo.avatarEmoji,
           avatarUrl: avatarInfo.avatarUrl,
           totalReels: Number(d.totalReels) || 0,
-          todayReels: Number(d.todayReels) || 0,
-          weeklyReels: Number(d.weeklyReels) || 0,
+          todayReels: validTodayReels,
+          weeklyReels: validWeeklyReels,
           todayDate: d.todayDate || null,
           instagramTotal: Number(d.instagramTotal) || 0,
           youtubeTotal: Number(d.youtubeTotal) || 0,
           facebookTotal: Number(d.facebookTotal) || 0,
           snapchatTotal: Number(d.snapchatTotal) || 0,
-          isAnonymous: d.isAnonymous ?? !d.googlePhotoUrl,
-          hiddenFromLeaderboard: Boolean(d.hiddenFromLeaderboard),
-          isBanned: Boolean(d.isBanned),
-          createdAt: formatTime(d.createdAt || d.updatedAt),
-          updatedAt: formatTime(d.updatedAt),
+          isAnonymous,
+          hiddenFromLeaderboard,
+          isBanned,
+          createdAt: formatTime(d.createdAt || d.updatedAt) || (createdMs ? new Date(createdMs).toISOString() : null),
+          updatedAt: formatTime(d.updatedAt) || (updatedMs ? new Date(updatedMs).toISOString() : null),
+          _createdMs: createdMs,
+          _updatedMs: updatedMs,
         });
       });
 
+      allUsers.sort((a, b) => {
+        let aVal = 0;
+        let bVal = 0;
+        if (sortBy === 'createdAt') {
+          aVal = a._createdMs;
+          bVal = b._createdMs;
+        } else if (sortBy === 'updatedAt') {
+          aVal = a._updatedMs;
+          bVal = b._updatedMs;
+        } else {
+          aVal = Number(a[sortBy]) || 0;
+          bVal = Number(b[sortBy]) || 0;
+        }
+        return order === 'asc' ? aVal - bVal : bVal - aVal;
+      });
+
+      const startIndex = (page - 1) * limit;
+      const pagedUsers = allUsers.slice(startIndex, startIndex + limit).map(({ _createdMs, _updatedMs, ...rest }) => rest);
+
       return res.status(200).json({
         success: true,
-        users,
-        total: totalCount,
+        users: pagedUsers,
+        total: allUsers.length,
         page,
         limit,
-        hasMore: offset + users.length < totalCount,
+        hasMore: startIndex + pagedUsers.length < allUsers.length,
+      });
+    }
+
+    // ==========================================
+    // 2.1 USER EMAILS ROSTER
+    // ==========================================
+    if (route === 'emails') {
+      const snap = await db.collection(usersCol).limit(500).get();
+      const contacts: any[] = [];
+
+      snap.forEach((doc) => {
+        const d = doc.data();
+        const email = typeof d.email === 'string' ? d.email.trim() : '';
+        if (!email) return;
+
+        const avatarInfo = sanitizeAvatar(d);
+        contacts.push({
+          uid: d.uid || doc.id,
+          displayName: d.displayName || d.username || 'User',
+          username: d.username || d.searchKey || doc.id.slice(0, 8),
+          email,
+          avatarId: avatarInfo.avatarId,
+          avatarType: avatarInfo.avatarType,
+          avatarEmoji: avatarInfo.avatarEmoji,
+          avatarUrl: avatarInfo.avatarUrl,
+          totalReels: Number(d.totalReels) || 0,
+          todayReels: getValidTodayCount(d),
+          isAnonymous: Boolean(d.isAnonymous ?? !d.googlePhotoUrl),
+          hasFcmToken: Boolean(d.fcmToken),
+          updatedAt: formatTime(d.updatedAt || d.createdAt),
+        });
+      });
+
+      contacts.sort((a, b) => b.totalReels - a.totalReels);
+
+      return res.status(200).json({
+        success: true,
+        total: contacts.length,
+        contacts,
+      });
+    }
+
+    // ==========================================
+    // 2.2 BROADCAST EMAIL / IN-APP NOTIFICATION
+    // ==========================================
+    if (route === 'broadcast') {
+      const body = req.body || {};
+      const mode = String(body.mode || 'email').toLowerCase(); // 'email' | 'notification' | 'both'
+      const subject = String(body.subject || '').trim();
+      const message = String(body.message || '').trim();
+      const recipients: Array<{ uid?: string; email?: string; displayName?: string }> = Array.isArray(body.recipients)
+        ? body.recipients
+        : [];
+
+      if (!subject || !message) {
+        return res.status(400).json({ success: false, error: 'Subject and message are required.' });
+      }
+      if (recipients.length === 0) {
+        return res.status(400).json({ success: false, error: 'Select at least one user recipient.' });
+      }
+
+      let notificationSaved = 0;
+      let emailsSent = 0;
+      let emailsFailed = 0;
+      const emailErrors: string[] = [];
+
+      // 1. Save in-app notification in Firestore
+      if (mode === 'notification' || mode === 'both') {
+        const batch = db.batch();
+        const now = Date.now();
+        const broadcastRef = db.collection('admin_notifications').doc();
+        batch.set(broadcastRef, {
+          title: subject,
+          message,
+          recipientCount: recipients.length,
+          recipientUids: recipients.map((r) => r.uid).filter(Boolean),
+          sentBy: decodedToken.email || decodedToken.uid,
+          createdAt: now,
+          createdAtIso: new Date(now).toISOString(),
+        });
+
+        for (const r of recipients.slice(0, 400)) {
+          if (r.uid) {
+            const userNotifRef = db.collection(usersCol).doc(r.uid).collection('notifications').doc();
+            batch.set(userNotifRef, {
+              title: subject,
+              message,
+              read: false,
+              type: 'ADMIN_BROADCAST',
+              createdAt: now,
+            });
+            notificationSaved++;
+          }
+        }
+        await batch.commit();
+      }
+
+      // 2. Send Email via Resend API
+      if (mode === 'email' || mode === 'both') {
+        const resendApiKey = process.env.RESEND_API_KEY;
+        const emailList = Array.from(
+          new Set(
+            recipients
+              .map((r) => (typeof r.email === 'string' ? r.email.trim() : ''))
+              .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+          )
+        );
+
+        if (!resendApiKey) {
+          return res.status(400).json({
+            success: false,
+            error: 'RESEND_API_KEY is not configured in server environment variables.',
+          });
+        }
+
+        const fromEmail = process.env.RESEND_FROM_EMAIL || 'ReelCounter <onboarding@resend.dev>';
+        const escapedHtml = message
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n/g, '<br />');
+
+        for (const toEmail of emailList) {
+          try {
+            const rRes = await fetch('https://api.resend.com/emails', {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${resendApiKey}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                from: fromEmail,
+                to: [toEmail],
+                subject,
+                html: `
+                  <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #FFF8EF; border-radius: 16px; border: 1px solid #F0E5DA;">
+                    <h2 style="color: #25334A; margin-top: 0;">${subject.replace(/</g, '&lt;')}</h2>
+                    <div style="background: #FFFFFF; padding: 18px; border-radius: 12px; border: 1px solid #F0E5DA; color: #25334A; font-size: 14px; line-height: 1.6;">
+                      ${escapedHtml}
+                    </div>
+                    <p style="color: #687386; font-size: 11px; margin-top: 16px;">Sent from ReelCounter &bull; Mindful Scroll</p>
+                  </div>
+                `,
+              }),
+            });
+
+            if (rRes.ok) {
+              emailsSent++;
+            } else {
+              const errJson = await rRes.json().catch(() => ({}));
+              emailsFailed++;
+              if (emailErrors.length < 3) {
+                emailErrors.push(`${toEmail}: ${errJson?.message || rRes.status}`);
+              }
+            }
+          } catch (e: any) {
+            emailsFailed++;
+            if (emailErrors.length < 3) {
+              emailErrors.push(`${toEmail}: ${e?.message || 'Network error'}`);
+            }
+          }
+        }
+      }
+
+      return res.status(200).json({
+        success: true,
+        mode,
+        emailsSent,
+        emailsFailed,
+        notificationSaved,
+        emailErrors,
       });
     }
 

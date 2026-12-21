@@ -2,7 +2,7 @@ import { useState, useEffect, Component, type ReactNode } from 'react';
 import { 
   LayoutDashboard, Users, Trophy, BarChart3, PieChart, 
   TrendingUp, Activity, Swords, FileText, ShieldCheck, 
-  RefreshCw, LogOut, ArrowLeft, Menu, X, Clock, Lock
+  RefreshCw, LogOut, ArrowLeft, Menu, X, Clock, Lock, Mail
 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { navigate } from '../../router';
@@ -68,6 +68,7 @@ import RetentionView from './RetentionView';
 import BattlesView from './BattlesView';
 import ReportsView from './ReportsView';
 import SystemView from './SystemView';
+import EmailsBroadcastView from './EmailsBroadcastView';
 
 interface TabItem {
   id: string;
@@ -79,6 +80,7 @@ interface TabItem {
 const TABS: TabItem[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'High-level metrics, active scrollers, and platform overview' },
   { id: 'users', label: 'User Directory', icon: Users, description: 'Searchable roster of registered scrollers with full profile drilldown' },
+  { id: 'emails', label: 'Emails & Notify', icon: Mail, description: 'View all user emails and send 1-click email or notification broadcasts' },
   { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, description: 'Global and timeframe-based rankings of top reel scrollers' },
   { id: 'reels', label: 'Reel Analytics', icon: BarChart3, description: 'Detailed volume analysis, daily averages, and distribution trends' },
   { id: 'platforms', label: 'Platform Share', icon: PieChart, description: 'Instagram, YouTube Shorts, Facebook, and Snapchat comparison' },
@@ -95,7 +97,6 @@ export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
   const [istClock, setIstClock] = useState<string>('');
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>('');
-  const [profileImgError, setProfileImgError] = useState<boolean>(false);
 
   // Cache store for views to avoid repeated Firestore fetches when switching tabs
   const [tabCache, setTabCache] = useState<Record<string, any>>({});
@@ -118,11 +119,6 @@ export default function AdminLayout() {
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
-
-  // Reset profile image error state when user changes
-  useEffect(() => {
-    setProfileImgError(false);
-  }, [user]);
 
   const handleGlobalRefresh = () => {
     // Clear cache for current tab to force refetch
@@ -318,6 +314,12 @@ export default function AdminLayout() {
               <UsersView 
                 cache={tabCache['users']} 
                 setCache={(d) => updateTabCache('users', d)} 
+              />
+            )}
+            {activeTab === 'emails' && (
+              <EmailsBroadcastView 
+                cache={tabCache['emails']} 
+                setCache={(d) => updateTabCache('emails', d)} 
               />
             )}
             {activeTab === 'leaderboard' && (

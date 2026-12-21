@@ -18,6 +18,7 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
   const [page, setPage] = useState<number>(cache?.page || 1);
   const [search, setSearch] = useState<string>(cache?.search || '');
   const [sortBy, setSortBy] = useState<string>(cache?.sortBy || 'totalReels');
+  const [filter, setFilter] = useState<string>(cache?.filter || 'all');
   const [loading, setLoading] = useState<boolean>(!cache);
   const [error, setError] = useState<string | null>(null);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -27,11 +28,11 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
   const [loadingDeletions, setLoadingDeletions] = useState<boolean>(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const fetchUsers = async (p = page, q = search, sort = sortBy) => {
+  const fetchUsers = async (p = page, q = search, sort = sortBy, flt = filter) => {
     setLoading(true);
     setError(null);
     try {
-      const url = `/api/admin/users?page=${p}&limit=20&search=${encodeURIComponent(q)}&sortBy=${encodeURIComponent(sort)}`;
+      const url = `/api/admin/users?page=${p}&limit=20&search=${encodeURIComponent(q)}&sortBy=${encodeURIComponent(sort)}&filter=${encodeURIComponent(flt)}`;
       const data = await fetchAdminApi(url);
       if (data?.success) {
         setUsers(data.users);
@@ -43,6 +44,7 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
           page: data.page,
           search: q,
           sortBy: sort,
+          filter: flt,
           cachedAt: Date.now(),
         });
       }
@@ -107,13 +109,19 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchUsers(1, search, sortBy);
+    fetchUsers(1, search, sortBy, filter);
   };
 
   const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newSort = e.target.value;
     setSortBy(newSort);
-    fetchUsers(1, search, newSort);
+    fetchUsers(1, search, newSort, filter);
+  };
+
+  const handleFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newFilter = e.target.value;
+    setFilter(newFilter);
+    fetchUsers(1, search, sortBy, newFilter);
   };
 
   const totalPages = Math.max(1, Math.ceil(total / 20));
@@ -163,20 +171,41 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
               />
             </form>
 
-            {/* Sort & Action controls */}
-            <div className="flex items-center gap-3">
+            {/* Filter, Sort & Action controls */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={filter}
+                onChange={handleFilterChange}
+                className="px-3.5 py-2.5 rounded-2xl bg-white border border-[#F0E5DA] text-[#25334A] text-xs font-heading font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FF765E]/20 focus:border-[#FF765E]"
+                title="Filter users"
+              >
+                <option value="all">All Users</option>
+                <option value="google">Google Verified</option>
+                <option value="anon">Anonymous Guests</option>
+                <option value="active_today">Active Today (IST)</option>
+                <option value="has_email">Has Email</option>
+                <option value="hidden">Hidden Leaderboard</option>
+                <option value="banned">Banned Users</option>
+              </select>
+
               <select
                 value={sortBy}
                 onChange={handleSortChange}
                 className="px-3.5 py-2.5 rounded-2xl bg-white border border-[#F0E5DA] text-[#25334A] text-xs font-heading font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-[#FF765E]/20 focus:border-[#FF765E]"
+                title="Sort users"
               >
                 <option value="totalReels">Most Total Reels</option>
                 <option value="todayReels">Most Today Reels</option>
+                <option value="weeklyReels">Most Weekly Reels</option>
                 <option value="createdAt">Newest Users</option>
+                <option value="updatedAt">Recently Active</option>
+                <option value="instagramTotal">Most Instagram Reels</option>
+                <option value="youtubeTotal">Most YouTube Shorts</option>
+                <option value="facebookTotal">Most Facebook Reels</option>
               </select>
 
               <button
-                onClick={() => fetchUsers(page, search, sortBy)}
+                onClick={() => fetchUsers(page, search, sortBy, filter)}
                 disabled={loading}
                 className="p-2.5 rounded-2xl bg-white border border-[#F0E5DA] text-[#25334A] hover:bg-[#FFFDF9] shadow-sm transition-colors"
                 title="Refresh Users"
@@ -297,7 +326,7 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
               </span>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => fetchUsers(page - 1, search, sortBy)}
+                  onClick={() => fetchUsers(page - 1, search, sortBy, filter)}
                   disabled={page <= 1 || loading}
                   className="p-1.5 rounded-xl bg-white border border-[#F0E5DA] text-[#25334A] hover:bg-[#FFFDF9] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
                 >
@@ -305,7 +334,7 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
                 </button>
                 <span className="font-heading font-bold text-[#25334A] px-2">Page {page}</span>
                 <button
-                  onClick={() => fetchUsers(page + 1, search, sortBy)}
+                  onClick={() => fetchUsers(page + 1, search, sortBy, filter)}
                   disabled={page >= totalPages || loading}
                   className="p-1.5 rounded-xl bg-white border border-[#F0E5DA] text-[#25334A] hover:bg-[#FFFDF9] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-sm"
                 >

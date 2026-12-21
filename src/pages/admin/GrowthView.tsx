@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import {
   TrendingUp, RefreshCw, AlertCircle, ShieldCheck, UserX,
-  Calendar, Clock, Smartphone, Sparkles, Flame, MousePointer
+  Calendar, Clock, Smartphone, Sparkles, Flame
 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { Skeleton } from './AdminSkeleton';
