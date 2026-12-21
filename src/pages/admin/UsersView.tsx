@@ -183,6 +183,8 @@ export default function UsersView({ cache, setCache }: UsersViewProps) {
                 <option value="google">Google Verified</option>
                 <option value="anon">Anonymous Guests</option>
                 <option value="active_today">Active Today (IST)</option>
+                <option value="inactive_week">Inactive Last Week (7+ Days)</option>
+                <option value="inactive_all">All-Time Inactive (0 Reels)</option>
                 <option value="has_email">Has Email</option>
                 <option value="hidden">Hidden Leaderboard</option>
                 <option value="banned">Banned Users</option>

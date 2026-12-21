@@ -112,7 +112,7 @@ export default function EmailsBroadcastView({ cache, setCache }: EmailsBroadcast
   const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'all' | 'active_today' | 'google'>('all');
+  const [filterMode, setFilterMode] = useState<'all' | 'active_today' | 'google' | 'inactive_week' | 'inactive_all'>('all');
   const [selectedUids, setSelectedUids] = useState<Set<string>>(new Set());
   const [copiedAll, setCopiedAll] = useState(false);
 
@@ -148,9 +148,18 @@ export default function EmailsBroadcastView({ cache, setCache }: EmailsBroadcast
 
   const filteredContacts = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const nowMs = Date.now();
+
     return contacts.filter((c) => {
       if (filterMode === 'active_today' && (c.todayReels || 0) <= 0) return false;
       if (filterMode === 'google' && c.isAnonymous) return false;
+      if (filterMode === 'inactive_week') {
+        const lastMs = c.updatedAt ? Date.parse(c.updatedAt) : 0;
+        if (lastMs && !isNaN(lastMs) && nowMs - lastMs < sevenDaysMs) return false;
+      }
+      if (filterMode === 'inactive_all' && (c.totalReels || 0) > 0) return false;
+
       if (!q) return true;
       return (
         String(c.displayName || '').toLowerCase().includes(q) ||
@@ -435,11 +444,16 @@ export default function EmailsBroadcastView({ cache, setCache }: EmailsBroadcast
             <div className="flex items-center gap-2">
               <select
                 value={filterMode}
-                onChange={(e) => setFilterMode(e.target.value as any)}
+                onChange={(e) => {
+                  setFilterMode(e.target.value as any);
+                  setSelectedUids(new Set());
+                }}
                 className="px-3 py-2 rounded-2xl bg-white border border-[#F0E5DA] text-xs font-heading font-bold text-[#25334A]"
               >
                 <option value="all">All Emails ({contacts.length})</option>
                 <option value="active_today">Active Today</option>
+                <option value="inactive_week">Inactive Last Week (7+ Days)</option>
+                <option value="inactive_all">All-Time Inactive (0 Reels)</option>
                 <option value="google">Google Verified</option>
               </select>
 

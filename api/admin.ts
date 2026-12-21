@@ -712,19 +712,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const hiddenFromLeaderboard = Boolean(d.hiddenFromLeaderboard);
         const isBanned = Boolean(d.isBanned);
 
-        if (filter === 'google' && isAnonymous) return;
-        if (filter === 'anon' && !isAnonymous) return;
-        if (filter === 'active_today' && validTodayReels <= 0) return;
-        if (filter === 'banned' && !isBanned) return;
-        if (filter === 'hidden' && !hiddenFromLeaderboard) return;
-        if (filter === 'has_email' && !resolvedEmail) return;
-
         const createdMs =
           toTimestampMs(d.createdAt) ||
           authCreatedByUid.get(d.uid || doc.id) ||
           (doc.createTime ? doc.createTime.toMillis() : 0) ||
           toTimestampMs(d.updatedAt);
         const updatedMs = toTimestampMs(d.updatedAt) || createdMs;
+
+        if (filter === 'google' && isAnonymous) return;
+        if (filter === 'anon' && !isAnonymous) return;
+        if (filter === 'active_today' && validTodayReels <= 0) return;
+        if (filter === 'inactive_week' && updatedMs && Date.now() - updatedMs < 7 * 24 * 60 * 60 * 1000) return;
+        if (filter === 'inactive_all' && (Number(d.totalReels) || 0) > 0) return;
+        if (filter === 'banned' && !isBanned) return;
+        if (filter === 'hidden' && !hiddenFromLeaderboard) return;
+        if (filter === 'has_email' && !resolvedEmail) return;
 
         const avatarInfo = sanitizeAvatar(d);
         allUsers.push({
