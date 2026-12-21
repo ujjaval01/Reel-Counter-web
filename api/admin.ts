@@ -676,21 +676,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return isNaN(parsed) ? 0 : parsed;
       };
 
-      const snap = await db.collection(usersCol).limit(500).get();
+      const [snap, authUsersRes] = await Promise.all([
+        db.collection(usersCol).limit(500).get(),
+        getAuth(adminApp).listUsers(1000).catch(() => ({ users: [] as any[] })),
+      ]);
+
+      const authEmailByUid = new Map<string, string>();
+      const authCreatedByUid = new Map<string, number>();
+      for (const au of authUsersRes.users) {
+        if (au.email) authEmailByUid.set(au.uid, au.email);
+        if (au.metadata?.creationTime) {
+          const ms = Date.parse(au.metadata.creationTime);
+          if (!isNaN(ms)) authCreatedByUid.set(au.uid, ms);
+        }
+      }
+
       const allUsers: any[] = [];
 
       snap.forEach((doc) => {
         const d = doc.data();
+        const resolvedEmail = d.email || authEmailByUid.get(d.uid || doc.id) || null;
         const username = String(d.username || d.searchKey || '').toLowerCase();
         const displayName = String(d.displayName || '').toLowerCase();
-        const email = String(d.email || '').toLowerCase();
+        const email = String(resolvedEmail || '').toLowerCase();
         const uid = String(d.uid || doc.id).toLowerCase();
 
         if (search && !username.includes(search) && !displayName.includes(search) && !email.includes(search) && !uid.includes(search)) {
           return;
         }
 
-        const isAnonymous = Boolean(d.isAnonymous ?? !d.googlePhotoUrl);
+        const isAnonymous = Boolean(d.isAnonymous ?? (!d.googlePhotoUrl && !resolvedEmail));
         const validTodayReels = getValidTodayCount(d);
         const validWeeklyReels = getValidWeeklyCount(d);
         const hiddenFromLeaderboard = Boolean(d.hiddenFromLeaderboard);
@@ -701,10 +716,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (filter === 'active_today' && validTodayReels <= 0) return;
         if (filter === 'banned' && !isBanned) return;
         if (filter === 'hidden' && !hiddenFromLeaderboard) return;
-        if (filter === 'has_email' && !d.email) return;
+        if (filter === 'has_email' && !resolvedEmail) return;
 
         const createdMs =
           toTimestampMs(d.createdAt) ||
+          authCreatedByUid.get(d.uid || doc.id) ||
           (doc.createTime ? doc.createTime.toMillis() : 0) ||
           toTimestampMs(d.updatedAt);
         const updatedMs = toTimestampMs(d.updatedAt) || createdMs;
@@ -715,7 +731,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           uid: d.uid || doc.id,
           username: d.username || d.searchKey || doc.id.slice(0, 8),
           displayName: d.displayName || d.username || 'User',
-          email: d.email || null,
+          email: resolvedEmail,
           avatarId: avatarInfo.avatarId,
           avatarType: avatarInfo.avatarType,
           avatarEmoji: avatarInfo.avatarEmoji,
@@ -771,13 +787,54 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 2.1 USER EMAILS ROSTER
     // ==========================================
     if (route === 'emails') {
-      const snap = await db.collection(usersCol).limit(500).get();
-      const contacts: any[] = [];
+      const [snap, authUsersRes] = await Promise.all([
+        db.collection(usersCol).limit(500).get(),
+        getAuth(adminApp).listUsers(1000),
+      ]);
 
+      const firestoreByUid = new Map<string, any>();
+      snap.forEach((doc) => {
+        const d = doc.data();
+        firestoreByUid.set(d.uid || doc.id, d);
+      });
+
+      const contacts: any[] = [];
+      const seenEmails = new Set<string>();
+
+      for (const au of authUsersRes.users) {
+        const email = typeof au.email === 'string' ? au.email.trim() : '';
+        if (!email || seenEmails.has(email.toLowerCase())) continue;
+        seenEmails.add(email.toLowerCase());
+
+        const d = firestoreByUid.get(au.uid) || {};
+        const avatarInfo = sanitizeAvatar({
+          ...d,
+          googlePhotoUrl: d.googlePhotoUrl || au.photoURL || null,
+        });
+
+        contacts.push({
+          uid: au.uid,
+          displayName: d.displayName || au.displayName || d.username || 'User',
+          username: d.username || d.searchKey || au.uid.slice(0, 8),
+          email,
+          avatarId: avatarInfo.avatarId,
+          avatarType: avatarInfo.avatarType,
+          avatarEmoji: avatarInfo.avatarEmoji,
+          avatarUrl: avatarInfo.avatarUrl,
+          totalReels: Number(d.totalReels) || 0,
+          todayReels: getValidTodayCount(d),
+          isAnonymous: false,
+          hasFcmToken: Boolean(d.fcmToken),
+          updatedAt: formatTime(d.updatedAt || d.createdAt || au.metadata?.lastSignInTime),
+        });
+      }
+
+      // Also include any Firestore doc that has an email not in Auth list
       snap.forEach((doc) => {
         const d = doc.data();
         const email = typeof d.email === 'string' ? d.email.trim() : '';
-        if (!email) return;
+        if (!email || seenEmails.has(email.toLowerCase())) return;
+        seenEmails.add(email.toLowerCase());
 
         const avatarInfo = sanitizeAvatar(d);
         contacts.push({
