@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
+import nodemailer from 'nodemailer';
 import { initializeApp, cert, getApps, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
@@ -918,9 +919,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         await batch.commit();
       }
 
-      // 2. Send Email via Resend API
+      // 2. Send Email via Gmail SMTP (preferred, no domain needed) or Resend API fallback
       if (mode === 'email' || mode === 'both') {
+        const gmailUser = process.env.GMAIL_USER?.trim();
+        const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '').trim();
         const resendApiKey = process.env.RESEND_API_KEY;
+
         const emailList = Array.from(
           new Set(
             recipients
@@ -929,57 +933,87 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           )
         );
 
-        if (!resendApiKey) {
+        if ((!gmailUser || !gmailAppPass) && !resendApiKey) {
           return res.status(400).json({
             success: false,
-            error: 'RESEND_API_KEY is not configured in server environment variables.',
+            error: 'Configure GMAIL_USER and GMAIL_APP_PASSWORD (recommended) or RESEND_API_KEY in Vercel Environment Variables.',
           });
         }
 
-        const fromEmail = process.env.RESEND_FROM_EMAIL || 'ReelCounter <onboarding@resend.dev>';
         const escapedHtml = message
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/\n/g, '<br />');
 
-        for (const toEmail of emailList) {
-          try {
-            const rRes = await fetch('https://api.resend.com/emails', {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${resendApiKey}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                from: fromEmail,
-                to: [toEmail],
-                subject,
-                html: `
-                  <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #FFF8EF; border-radius: 16px; border: 1px solid #F0E5DA;">
-                    <h2 style="color: #25334A; margin-top: 0;">${subject.replace(/</g, '&lt;')}</h2>
-                    <div style="background: #FFFFFF; padding: 18px; border-radius: 12px; border: 1px solid #F0E5DA; color: #25334A; font-size: 14px; line-height: 1.6;">
-                      ${escapedHtml}
-                    </div>
-                    <p style="color: #687386; font-size: 11px; margin-top: 16px;">Sent from ReelCounter &bull; Mindful Scroll</p>
-                  </div>
-                `,
-              }),
-            });
+        const htmlBody = `
+          <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; background: #FFF8EF; border-radius: 16px; border: 1px solid #F0E5DA;">
+            <h2 style="color: #25334A; margin-top: 0;">${subject.replace(/</g, '&lt;')}</h2>
+            <div style="background: #FFFFFF; padding: 18px; border-radius: 12px; border: 1px solid #F0E5DA; color: #25334A; font-size: 14px; line-height: 1.6;">
+              ${escapedHtml}
+            </div>
+            <p style="color: #687386; font-size: 11px; margin-top: 16px;">Sent from ReelCounter &bull; Mindful Scroll</p>
+          </div>
+        `;
 
-            if (rRes.ok) {
+        if (gmailUser && gmailAppPass) {
+          const transporter = nodemailer.createTransport({
+            service: 'gmail',
+            auth: {
+              user: gmailUser,
+              pass: gmailAppPass,
+            },
+          });
+
+          for (const toEmail of emailList) {
+            try {
+              await transporter.sendMail({
+                from: `ReelCounter <${gmailUser}>`,
+                to: toEmail,
+                subject,
+                text: message,
+                html: htmlBody,
+              });
               emailsSent++;
-            } else {
-              const errJson = await rRes.json().catch(() => ({}));
+            } catch (e: any) {
               emailsFailed++;
               if (emailErrors.length < 3) {
-                emailErrors.push(`${toEmail}: ${errJson?.message || rRes.status}`);
+                emailErrors.push(`${toEmail}: ${e?.message || 'SMTP send failed'}`);
               }
             }
-          } catch (e: any) {
-            emailsFailed++;
-            if (emailErrors.length < 3) {
-              emailErrors.push(`${toEmail}: ${e?.message || 'Network error'}`);
+          }
+        } else if (resendApiKey) {
+          const fromEmail = process.env.RESEND_FROM_EMAIL || 'ReelCounter <onboarding@resend.dev>';
+          for (const toEmail of emailList) {
+            try {
+              const rRes = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${resendApiKey}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  from: fromEmail,
+                  to: [toEmail],
+                  subject,
+                  html: htmlBody,
+                }),
+              });
+
+              if (rRes.ok) {
+                emailsSent++;
+              } else {
+                const errJson = await rRes.json().catch(() => ({}));
+                emailsFailed++;
+                if (emailErrors.length < 3) {
+                  emailErrors.push(`${toEmail}: ${errJson?.message || rRes.status}`);
+                }
+              }
+            } catch (e: any) {
+              emailsFailed++;
+              if (emailErrors.length < 3) {
+                emailErrors.push(`${toEmail}: ${e?.message || 'Network error'}`);
+              }
             }
           }
         }
