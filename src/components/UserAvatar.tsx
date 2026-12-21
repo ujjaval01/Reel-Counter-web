@@ -62,7 +62,7 @@ export function resolveUserAvatar(user?: AvatarUser | null): {
       return { type: 'image', value: avatarUrl };
     }
     const key = (avatarUrl.startsWith('ch_') ? avatarUrl : avatarId).toLowerCase();
-    const match = key.match(/^ch_([1-9]|1[0-9]|2[0-4])$/);
+    const match = key.match(/^ch_(\d+)$/);
     if (match) {
       return { type: 'image', value: `/avatars/ch_${match[1]}.png` };
     }
@@ -73,10 +73,10 @@ export function resolveUserAvatar(user?: AvatarUser | null): {
     return { type: 'image', value: avatarUrl };
   }
 
-  // 5. If avatarUrl or avatarId is ch_1 to ch_24 and not GOOGLE_PHOTO
+  // 5. If avatarUrl or avatarId is ch_N and not GOOGLE_PHOTO
   if (avatarType !== 'GOOGLE_PHOTO') {
     const rawChar = (avatarUrl.startsWith('ch_') ? avatarUrl : avatarId).toLowerCase();
-    const match = rawChar.match(/^ch_([1-9]|1[0-9]|2[0-4])$/);
+    const match = rawChar.match(/^ch_(\d+)$/);
     if (match) {
       return { type: 'image', value: `/avatars/ch_${match[1]}.png` };
     }

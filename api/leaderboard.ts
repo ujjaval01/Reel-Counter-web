@@ -146,7 +146,7 @@ function sanitizeAvatar(d: any) {
       avatarUrl = rawAvatarUrl.startsWith('http') ? rawAvatarUrl : `https://reelcounter.vercel.app${rawAvatarUrl}`;
     } else {
       const charKey = (rawAvatarUrl.startsWith('ch_') ? rawAvatarUrl : avatarId).toLowerCase();
-      const match = charKey.match(/^ch_([1-9]|1[0-9]|2[0-4])$/);
+      const match = charKey.match(/^ch_(\d+)$/);
       if (match) {
         avatarUrl = `https://reelcounter.vercel.app/avatars/ch_${match[1]}.png`;
       }
@@ -163,7 +163,7 @@ function sanitizeAvatar(d: any) {
     avatarUrl = rawGooglePhoto;
   } else {
     const charKey = (rawAvatarUrl.startsWith('ch_') ? rawAvatarUrl : avatarId).toLowerCase();
-    const match = charKey.match(/^ch_([1-9]|1[0-9]|2[0-4])$/);
+    const match = charKey.match(/^ch_(\d+)$/);
     if (match) {
       avatarUrl = `https://reelcounter.vercel.app/avatars/ch_${match[1]}.png`;
     } else if (rawEmoji) {
