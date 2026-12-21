@@ -18,7 +18,9 @@ const FALLBACK_KEYS = [
   'ch_1', 'ch_2', 'ch_3', 'ch_4', 'ch_5', 'ch_6', 'ch_7', 'ch_8',
   'ch_9', 'ch_10', 'ch_11', 'ch_12', 'ch_13', 'ch_14', 'ch_15', 'ch_16',
   'ch_17', 'ch_18', 'ch_19', 'ch_20', 'ch_21', 'ch_22', 'ch_23', 'ch_24',
-  'ch_25', 'ch_27', 'ch_28',
+  'ch_25', 'ch_27', 'ch_28', 'ch_29', 'ch_30', 'ch_31', 'ch_32', 'ch_33',
+  'ch_34', 'ch_35', 'ch_36', 'ch_37', 'ch_38', 'ch_39', 'ch_40', 'ch_41',
+  'ch_42', 'ch_43', 'ch_44', 'ch_45', 'ch_46', 'ch_47', 'ch_48',
 ];
 
 function extractNum(name: string): number {

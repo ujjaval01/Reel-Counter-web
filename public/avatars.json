@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "characters": [
     { "key": "ch_1", "name": "Character 1", "url": "https://reelcounter.vercel.app/avatars/ch_1.png", "preview": "/avatars/ch_1.png" },
     { "key": "ch_2", "name": "Character 2", "url": "https://reelcounter.vercel.app/avatars/ch_2.png", "preview": "/avatars/ch_2.png" },
@@ -27,6 +27,26 @@
     { "key": "ch_24", "name": "Character 24", "url": "https://reelcounter.vercel.app/avatars/ch_24.png", "preview": "/avatars/ch_24.png" },
     { "key": "ch_25", "name": "Character 25", "url": "https://reelcounter.vercel.app/avatars/ch_25.png", "preview": "/avatars/ch_25.png" },
     { "key": "ch_27", "name": "Character 27", "url": "https://reelcounter.vercel.app/avatars/ch_27.png", "preview": "/avatars/ch_27.png" },
-    { "key": "ch_28", "name": "Character 28", "url": "https://reelcounter.vercel.app/avatars/ch_28.png", "preview": "/avatars/ch_28.png" }
+    { "key": "ch_28", "name": "Character 28", "url": "https://reelcounter.vercel.app/avatars/ch_28.png", "preview": "/avatars/ch_28.png" },
+    { "key": "ch_29", "name": "Character 29", "url": "https://reelcounter.vercel.app/avatars/ch_29.png", "preview": "/avatars/ch_29.png" },
+    { "key": "ch_30", "name": "Character 30", "url": "https://reelcounter.vercel.app/avatars/ch_30.png", "preview": "/avatars/ch_30.png" },
+    { "key": "ch_31", "name": "Character 31", "url": "https://reelcounter.vercel.app/avatars/ch_31.png", "preview": "/avatars/ch_31.png" },
+    { "key": "ch_32", "name": "Character 32", "url": "https://reelcounter.vercel.app/avatars/ch_32.png", "preview": "/avatars/ch_32.png" },
+    { "key": "ch_33", "name": "Character 33", "url": "https://reelcounter.vercel.app/avatars/ch_33.png", "preview": "/avatars/ch_33.png" },
+    { "key": "ch_34", "name": "Character 34", "url": "https://reelcounter.vercel.app/avatars/ch_34.png", "preview": "/avatars/ch_34.png" },
+    { "key": "ch_35", "name": "Character 35", "url": "https://reelcounter.vercel.app/avatars/ch_35.png", "preview": "/avatars/ch_35.png" },
+    { "key": "ch_36", "name": "Character 36", "url": "https://reelcounter.vercel.app/avatars/ch_36.png", "preview": "/avatars/ch_36.png" },
+    { "key": "ch_37", "name": "Character 37", "url": "https://reelcounter.vercel.app/avatars/ch_37.png", "preview": "/avatars/ch_37.png" },
+    { "key": "ch_38", "name": "Character 38", "url": "https://reelcounter.vercel.app/avatars/ch_38.png", "preview": "/avatars/ch_38.png" },
+    { "key": "ch_39", "name": "Character 39", "url": "https://reelcounter.vercel.app/avatars/ch_39.png", "preview": "/avatars/ch_39.png" },
+    { "key": "ch_40", "name": "Character 40", "url": "https://reelcounter.vercel.app/avatars/ch_40.png", "preview": "/avatars/ch_40.png" },
+    { "key": "ch_41", "name": "Character 41", "url": "https://reelcounter.vercel.app/avatars/ch_41.png", "preview": "/avatars/ch_41.png" },
+    { "key": "ch_42", "name": "Character 42", "url": "https://reelcounter.vercel.app/avatars/ch_42.png", "preview": "/avatars/ch_42.png" },
+    { "key": "ch_43", "name": "Character 43", "url": "https://reelcounter.vercel.app/avatars/ch_43.png", "preview": "/avatars/ch_43.png" },
+    { "key": "ch_44", "name": "Character 44", "url": "https://reelcounter.vercel.app/avatars/ch_44.png", "preview": "/avatars/ch_44.png" },
+    { "key": "ch_45", "name": "Character 45", "url": "https://reelcounter.vercel.app/avatars/ch_45.png", "preview": "/avatars/ch_45.png" },
+    { "key": "ch_46", "name": "Character 46", "url": "https://reelcounter.vercel.app/avatars/ch_46.png", "preview": "/avatars/ch_46.png" },
+    { "key": "ch_47", "name": "Character 47", "url": "https://reelcounter.vercel.app/avatars/ch_47.png", "preview": "/avatars/ch_47.png" },
+    { "key": "ch_48", "name": "Character 48", "url": "https://reelcounter.vercel.app/avatars/ch_48.png", "preview": "/avatars/ch_48.png" }
   ]
 }
