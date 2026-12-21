@@ -17,6 +17,89 @@ import { useAdminAuth } from './AdminAuthContext';
 import { UserAvatar } from '../../components/UserAvatar';
 import { TableSkeletonRows } from './AdminSkeleton';
 
+const EMAIL_TEMPLATES = [
+  {
+    id: 'update',
+    label: '+ App Update',
+    badgeClass: 'bg-[#FFF1E7] hover:bg-[#FFE2D5] text-[#D9631E]',
+    subject: 'New ReelCounter Update Available!',
+    message:
+      'Hey Scroller!\n\nA fresh ReelCounter update is live on Google Play with smoother tracking, new 3D avatars, and improved daily insights.\n\nUpdate now and keep your mindful streak going!',
+  },
+  {
+    id: 'comeback',
+    label: '+ Use App / Comeback',
+    badgeClass: 'bg-[#FFE2D5] hover:bg-[#FFD2BE] text-[#FF5E42]',
+    subject: 'We miss you on ReelCounter!',
+    message:
+      'Hey there!\n\nIt looks like you haven’t checked your ReelCounter stats lately. Open the app today to track your Instagram Reels, YouTube Shorts, and Facebook Reels effortlessly and see where you rank on the live leaderboard!',
+  },
+  {
+    id: 'issue',
+    label: '+ Facing Any Issue?',
+    badgeClass: 'bg-rose-50 hover:bg-rose-100 text-rose-700',
+    subject: 'Quick Check-in: Is ReelCounter working smoothly for you?',
+    message:
+      'Hey!\n\nWe noticed your account has been quiet recently and wanted to check if you are facing any issue with counting, Accessibility permission, or app performance.\n\nJust reply to this email (sainiujvl@gmail.com) with your device model and issue — we will fix it right away!',
+  },
+  {
+    id: 'reminder',
+    label: '+ Mindful Check-in',
+    badgeClass: 'bg-[#E4F5EE] hover:bg-[#D1EFE2] text-[#2D8A78]',
+    subject: 'Mindful Scroll Check-In',
+    message:
+      'Hey there!\n\nJust a quick reminder to check your daily reel limit in ReelCounter today. Stay in control of your screen time and protect your focus!',
+  },
+  {
+    id: 'challenge',
+    label: '+ Battle Challenge',
+    badgeClass: 'bg-slate-100 hover:bg-slate-200 text-[#25334A]',
+    subject: 'Weekend Battle Challenge!',
+    message:
+      'Ready to test your focus?\n\nChallenge a friend in ReelCounter Battle Mode this weekend and climb the Weekly Leaderboard!',
+  },
+  {
+    id: 'feedback',
+    label: '+ Rate & Feedback',
+    badgeClass: 'bg-amber-50 hover:bg-amber-100 text-amber-800',
+    subject: 'How is your experience with ReelCounter?',
+    message:
+      'Hey Scroller!\n\nThank you for being part of ReelCounter! If you are enjoying tracking your screen time, please take 10 seconds to leave a 5-star review on Google Play — it helps us grow and add more features.\n\nHave a feature idea? Reply to this email anytime!',
+  },
+  {
+    id: 'avatars',
+    label: '+ New 3D Avatars',
+    badgeClass: 'bg-purple-50 hover:bg-purple-100 text-purple-700',
+    subject: '24 New 3D Character Avatars Unlocked!',
+    message:
+      'Hey!\n\nWe just added 24 awesome 3D character avatars to ReelCounter. Open the app → Profile → Pick your favorite 3D character and show it off on the global leaderboard!',
+  },
+  {
+    id: 'bubble',
+    label: '+ Floating Bubble Tip',
+    badgeClass: 'bg-sky-50 hover:bg-sky-100 text-sky-700',
+    subject: 'Pro Tip: Enable Floating Counter & Widgets',
+    message:
+      'Hey!\n\nDid you know you can see your live reel count while scrolling Instagram or YouTube without opening ReelCounter? Enable the Floating Bubble or add the Android Home Screen Widget in Settings for instant awareness!',
+  },
+  {
+    id: 'streak',
+    label: '+ Streak Saver',
+    badgeClass: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700',
+    subject: 'Keep Your Mindful Streak Alive Today!',
+    message:
+      'Hey!\n\nDon’t let today slip by — stay under your daily reel goal in ReelCounter and keep your mindful streak going strong!',
+  },
+  {
+    id: 'maintenance',
+    label: '+ Bug Fix / Notice',
+    badgeClass: 'bg-zinc-100 hover:bg-zinc-200 text-zinc-700',
+    subject: 'Important ReelCounter Service Update',
+    message:
+      'Hey everyone,\n\nWe just rolled out a stability and leaderboard sync improvement on our servers. Please reopen ReelCounter once to sync your latest stats cleanly.\n\nThanks for your support!',
+  },
+];
+
 interface EmailsBroadcastViewProps {
   cache: any;
   setCache: (data: any) => void;
@@ -107,23 +190,9 @@ export default function EmailsBroadcastView({ cache, setCache }: EmailsBroadcast
     }
   };
 
-  const applyTemplate = (type: 'update' | 'reminder' | 'challenge') => {
-    if (type === 'update') {
-      setSubject('New ReelCounter Update Available!');
-      setMessage(
-        'Hey Scroller!\n\nA fresh ReelCounter update is live on Google Play with smoother tracking, 3D avatars, and improved daily insights.\n\nUpdate now and keep your mindful streak going!'
-      );
-    } else if (type === 'reminder') {
-      setSubject('Mindful Scroll Check-In');
-      setMessage(
-        'Hey there!\n\nJust a quick reminder to check your daily reel limit in ReelCounter today. Stay in control of your screen time!'
-      );
-    } else {
-      setSubject('Weekend Battle Challenge!');
-      setMessage(
-        'Ready to test your focus?\n\nChallenge a friend in ReelCounter Battle Mode this weekend and climb the Weekly Leaderboard!'
-      );
-    }
+  const applyTemplate = (tpl: (typeof EMAIL_TEMPLATES)[number]) => {
+    setSubject(tpl.subject);
+    setMessage(tpl.message);
   };
 
   const handleSendBroadcast = async (sendToAll = false) => {
@@ -255,28 +324,22 @@ export default function EmailsBroadcastView({ cache, setCache }: EmailsBroadcast
           </div>
 
           {/* Quick Templates */}
-          <div className="flex flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => applyTemplate('update')}
-              className="px-2.5 py-1 rounded-xl bg-[#FFF1E7] hover:bg-[#FFE2D5] text-[#D9631E] text-[11px] font-heading font-bold transition-colors"
-            >
-              + App Update
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('reminder')}
-              className="px-2.5 py-1 rounded-xl bg-[#E4F5EE] hover:bg-[#D1EFE2] text-[#2D8A78] text-[11px] font-heading font-bold transition-colors"
-            >
-              + Mindful Check-in
-            </button>
-            <button
-              type="button"
-              onClick={() => applyTemplate('challenge')}
-              className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#25334A] text-[11px] font-heading font-bold transition-colors"
-            >
-              + Battle Challenge
-            </button>
+          <div className="space-y-1.5">
+            <span className="text-[10px] font-heading font-extrabold uppercase tracking-wider text-[#687386]">
+              Quick Auto-Fill Shortcuts ({EMAIL_TEMPLATES.length})
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {EMAIL_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyTemplate(tpl)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-heading font-bold transition-colors ${tpl.badgeClass}`}
+                >
+                  {tpl.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-3">
