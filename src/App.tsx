@@ -51,16 +51,16 @@ export default function App() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [showLiveStats, setShowLiveStats] = useState(true);
-  const [liveActiveUsers, setLiveActiveUsers] = useState(() => 1240 + Math.floor(Math.random() * 65));
-  const [liveDownloads, setLiveDownloads] = useState(() => 18420 + Math.floor(Math.random() * 90));
+  const [liveActiveUsers, setLiveActiveUsers] = useState(() => 150 + Math.floor(Math.random() * 12));
+  const [liveDownloads, setLiveDownloads] = useState(480);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setLiveActiveUsers((prev) => {
-        const delta = Math.floor(Math.random() * 5) - 2; // -2 to +2
-        return Math.max(1180, Math.min(1390, prev + delta));
+        const delta = Math.floor(Math.random() * 3) - 1; // -1 to +1
+        return Math.max(150, Math.min(175, prev + delta));
       });
-      if (Math.random() > 0.6) {
+      if (Math.random() > 0.7) {
         setLiveDownloads((prev) => prev + 1);
       }
     }, 4000);
@@ -1434,7 +1434,7 @@ export default function App() {
             <div className="px-2.5 py-2 rounded-xl bg-[#FFF8EF] border border-[#F0E5DA]/80">
               <div className="text-[10px] text-[#687386] font-semibold">Active Today</div>
               <div className="font-heading font-extrabold text-sm text-[#25334A] tabular-nums">
-                {liveActiveUsers.toLocaleString()}
+                {liveActiveUsers.toLocaleString()}+
               </div>
             </div>
             <div className="px-2.5 py-2 rounded-xl bg-[#FFF1E7]/70 border border-[#FFB36B]/30">
