@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Copy, Check, Calendar, Swords, AlertCircle, RefreshCw, EyeOff, Eye, Ban, ShieldCheck } from 'lucide-react';
+import { X, Copy, Check, Calendar, Swords, AlertCircle, RefreshCw, EyeOff, Eye, Ban, ShieldCheck, Snowflake, Trash2 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { UserAvatar } from '../../components/UserAvatar';
 
@@ -16,6 +16,7 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
   const [error, setError] = useState<string | null>(null);
   const [userData, setUserData] = useState<any | null>(null);
   const [copiedUid, setCopiedUid] = useState(false);
+  const [freezeDays, setFreezeDays] = useState<number>(7);
 
   const fetchUser = async () => {
     if (!uid) return;
@@ -37,19 +38,37 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
     fetchUser();
   }, [uid]);
 
-  const handleModeration = async (action: 'hide_leaderboard' | 'unhide_leaderboard' | 'ban' | 'unban') => {
+  const handleModeration = async (
+    action: 'hide_leaderboard' | 'unhide_leaderboard' | 'ban' | 'unban' | 'freeze' | 'unfreeze' | 'delete_account',
+    extraBody: Record<string, any> = {}
+  ) => {
     if (!uid || modifying) return;
+    if (action === 'delete_account') {
+      const ok = window.confirm(
+        `Are you sure you want to PERMANENTLY DELETE "${userData?.displayName || uid}"?\n\nThis will delete their Firebase Auth account, wipe dailyStats, and purge all profile metrics.`
+      );
+      if (!ok) return;
+    }
     setModifying(true);
     try {
       const res = await fetchAdminApi('/api/admin/moderate-user', {
         method: 'POST',
-        body: JSON.stringify({ uid, action }),
+        body: JSON.stringify({ uid, action, ...extraBody }),
       });
       if (res?.success) {
+        if (action === 'delete_account') {
+          if (onUserUpdated) onUserUpdated();
+          onClose();
+          return;
+        }
         setUserData((prev: any) => ({
           ...prev,
-          hiddenFromLeaderboard: action === 'hide_leaderboard' ? true : action === 'unhide_leaderboard' ? false : prev?.hiddenFromLeaderboard,
+          hiddenFromLeaderboard:
+            action === 'hide_leaderboard' ? true : action === 'unhide_leaderboard' ? false : action === 'ban' ? true : action === 'unban' ? false : prev?.hiddenFromLeaderboard,
           isBanned: action === 'ban' ? true : action === 'unban' ? false : prev?.isBanned,
+          isFrozen: action === 'freeze' ? true : action === 'unfreeze' ? false : prev?.isFrozen,
+          frozenUntil:
+            action === 'freeze' ? (res.updates?.frozenUntil ?? null) : action === 'unfreeze' ? null : prev?.frozenUntil,
         }));
         if (onUserUpdated) onUserUpdated();
       }
@@ -133,25 +152,40 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
           ) : userData ? (
             <>
               {/* Admin Moderation Bar */}
-              <div className="p-4 rounded-2xl bg-white border border-[#F0E5DA] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-[#687386]">Account Status:</span>
-                  {userData.isBanned ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-rose-100 text-rose-700 border border-rose-200">
-                      BANNED
-                    </span>
-                  ) : userData.hiddenFromLeaderboard ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-amber-100 text-amber-700 border border-amber-200">
-                      HIDDEN FROM LEADERBOARD
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-[#E4F5EE] text-[#2D8A78] border border-[#45BFA8]/30">
-                      ACTIVE &amp; GOOD STANDING
-                    </span>
-                  )}
+              <div className="p-4 rounded-2xl bg-white border border-[#F0E5DA] shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-heading font-extrabold uppercase tracking-wider text-[#687386]">Account Status:</span>
+                    {userData.isDeleted ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                        DELETED
+                      </span>
+                    ) : userData.isBanned ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                        BANNED
+                      </span>
+                    ) : userData.hiddenFromLeaderboard ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-amber-100 text-amber-700 border border-amber-200">
+                        HIDDEN FROM LEADERBOARD
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-[#E4F5EE] text-[#2D8A78] border border-[#45BFA8]/30">
+                        ACTIVE &amp; GOOD STANDING
+                      </span>
+                    )}
+
+                    {userData.isFrozen && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-heading font-bold bg-sky-100 text-sky-700 border border-sky-200 inline-flex items-center gap-1">
+                        <Snowflake className="w-3 h-3" />
+                        {userData.frozenUntil
+                          ? `FROZEN UNTIL ${new Date(userData.frozenUntil).toLocaleDateString('en-IN')}`
+                          : 'FROZEN (PERMANENT)'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F0E5DA]/70">
                   <button
                     onClick={() => handleModeration(userData.hiddenFromLeaderboard ? 'unhide_leaderboard' : 'hide_leaderboard')}
                     disabled={modifying}
@@ -161,6 +195,40 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
                     <span>{userData.hiddenFromLeaderboard ? 'Restore on Leaderboard' : 'Hide from Leaderboard'}</span>
                   </button>
 
+                  {userData.isFrozen ? (
+                    <button
+                      onClick={() => handleModeration('unfreeze')}
+                      disabled={modifying}
+                      className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-heading font-bold border border-sky-200 flex items-center gap-1.5 transition-all shadow-sm"
+                    >
+                      <Snowflake className="w-3.5 h-3.5" />
+                      <span>Unfreeze Counter</span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center gap-1.5 bg-sky-50/70 border border-sky-200 rounded-xl p-1">
+                      <select
+                        value={freezeDays}
+                        onChange={(e) => setFreezeDays(Number(e.target.value))}
+                        className="bg-white text-sky-800 text-[11px] font-heading font-bold rounded-lg px-2 py-1 border border-sky-200 focus:outline-none"
+                      >
+                        <option value={1}>1 Day</option>
+                        <option value={3}>3 Days</option>
+                        <option value={7}>7 Days</option>
+                        <option value={15}>15 Days</option>
+                        <option value={30}>30 Days</option>
+                        <option value={0}>Permanent</option>
+                      </select>
+                      <button
+                        onClick={() => handleModeration('freeze', { days: freezeDays })}
+                        disabled={modifying}
+                        className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-heading font-bold flex items-center gap-1 transition-all"
+                      >
+                        <Snowflake className="w-3.5 h-3.5" />
+                        <span>Freeze</span>
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     onClick={() => handleModeration(userData.isBanned ? 'unban' : 'ban')}
                     disabled={modifying}
@@ -168,6 +236,15 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
                   >
                     {userData.isBanned ? <ShieldCheck className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
                     <span>{userData.isBanned ? 'Unban User' : 'Ban Account'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleModeration('delete_account')}
+                    disabled={modifying}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-heading font-bold flex items-center gap-1.5 transition-all shadow-sm ml-auto"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Account</span>
                   </button>
                 </div>
               </div>

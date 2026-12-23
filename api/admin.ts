@@ -750,6 +750,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           isAnonymous,
           hiddenFromLeaderboard,
           isBanned,
+          isFrozen: Boolean(d.isFrozen && (!d.frozenUntil || Number(d.frozenUntil) > Date.now())),
+          frozenUntil: d.frozenUntil ? Number(d.frozenUntil) : null,
           createdAt: formatTime(d.createdAt || d.updatedAt) || (createdMs ? new Date(createdMs).toISOString() : null),
           updatedAt: formatTime(d.updatedAt) || (updatedMs ? new Date(updatedMs).toISOString() : null),
           _createdMs: createdMs,
@@ -1106,6 +1108,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           facebookTotal: Number(d.facebookTotal) || 0,
           snapchatTotal: Number(d.snapchatTotal) || 0,
           isAnonymous: d.isAnonymous ?? !d.googlePhotoUrl,
+          hiddenFromLeaderboard: Boolean(d.hiddenFromLeaderboard),
+          isBanned: Boolean(d.isBanned),
+          isDeleted: Boolean(d.isDeleted),
+          isFrozen: Boolean(d.isFrozen && (!d.frozenUntil || Number(d.frozenUntil) > Date.now())),
+          frozenUntil: d.frozenUntil ? Number(d.frozenUntil) : null,
           createdAt: formatTime(d.createdAt || d.updatedAt),
           updatedAt: formatTime(d.updatedAt),
           dailyStats,
@@ -1217,6 +1224,58 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       } else if (action === 'unban') {
         updates.isBanned = false;
         updates.hiddenFromLeaderboard = false;
+      } else if (action === 'freeze') {
+        const days = Math.max(0, parseInt(String(body.days ?? getQueryParam(req, 'days', '7')), 10) || 0);
+        const now = Date.now();
+        updates.isFrozen = true;
+        updates.frozenAt = now;
+        updates.frozenUntil = days > 0 ? now + days * 24 * 60 * 60 * 1000 : null;
+      } else if (action === 'unfreeze') {
+        updates.isFrozen = false;
+        updates.frozenUntil = null;
+      } else if (action === 'delete_account') {
+        // 1. Delete Firebase Auth account if it exists
+        try {
+          await getAuth(adminApp).deleteUser(uid);
+        } catch (authErr: any) {
+          if (authErr?.code !== 'auth/user-not-found') {
+            console.error('Error deleting Firebase Auth user:', authErr);
+          }
+        }
+
+        // 2. Delete dailyStats subcollection docs in a batch
+        try {
+          const dailySnap = await userRef.collection('dailyStats').limit(500).get();
+          if (!dailySnap.empty) {
+            const batch = db.batch();
+            dailySnap.docs.forEach((dsDoc) => batch.delete(dsDoc.ref));
+            await batch.commit();
+          }
+        } catch (subErr) {
+          console.error('Error deleting dailyStats subcollection:', subErr);
+        }
+
+        // 3. Purge user profile & zero out metrics
+        Object.assign(updates, {
+          displayName: '[Deleted User]',
+          username: `deleted_${uid.slice(0, 6)}`,
+          email: null,
+          googlePhotoUrl: null,
+          avatarUrl: null,
+          avatarEmoji: null,
+          hiddenFromLeaderboard: true,
+          isDeleted: true,
+          isBanned: true,
+          isFrozen: true,
+          totalReels: 0,
+          todayReels: 0,
+          weeklyReels: 0,
+          instagramTotal: 0,
+          youtubeTotal: 0,
+          facebookTotal: 0,
+          snapchatTotal: 0,
+          purgedAt: Date.now(),
+        });
       } else {
         return res.status(400).json({ success: false, error: `Invalid moderation action: ${action}` });
       }
