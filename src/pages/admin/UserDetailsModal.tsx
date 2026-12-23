@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Copy, Check, Calendar, Swords, AlertCircle, RefreshCw, EyeOff, Eye, Ban, ShieldCheck, Snowflake, Trash2 } from 'lucide-react';
+import { X, Copy, Check, Calendar, Swords, AlertCircle, RefreshCw, EyeOff, Eye, Ban, ShieldCheck, Snowflake, Trash2, Gift } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { UserAvatar } from '../../components/UserAvatar';
 
@@ -39,7 +39,17 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
   }, [uid]);
 
   const handleModeration = async (
-    action: 'hide_leaderboard' | 'unhide_leaderboard' | 'ban' | 'unban' | 'freeze' | 'unfreeze' | 'delete_account',
+    action:
+      | 'hide_leaderboard'
+      | 'unhide_leaderboard'
+      | 'ban'
+      | 'unban'
+      | 'freeze'
+      | 'unfreeze'
+      | 'delete_account'
+      | 'recap_force_enable'
+      | 'recap_force_disable'
+      | 'recap_reset',
     extraBody: Record<string, any> = {}
   ) => {
     if (!uid || modifying) return;
@@ -59,6 +69,14 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
         if (action === 'delete_account') {
           if (onUserUpdated) onUserUpdated();
           onClose();
+          return;
+        }
+        if (action === 'recap_force_enable' || action === 'recap_force_disable' || action === 'recap_reset') {
+          setUserData((prev: any) => ({
+            ...prev,
+            yearlyRecapAccess: res.yearlyRecapAccess ?? null,
+          }));
+          if (onUserUpdated) onUserUpdated();
           return;
         }
         setUserData((prev: any) => ({
@@ -246,6 +264,56 @@ export default function UserDetailsModal({ uid, onClose, onUserUpdated }: UserDe
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Account</span>
                   </button>
+                </div>
+
+                {/* Yearly Recap Per-User Override */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F0E5DA]/70">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Gift className="w-3.5 h-3.5 text-[#FF765E]" />
+                    <span className="font-heading font-bold text-[#25334A]">
+                      Yearly Recap ({userData.yearlyRecapCampaignId || 'wrapped_2026'}):
+                    </span>
+                    <span className="text-[11px] font-mono text-[#687386]">
+                      {userData.yearlyRecapAccess?.forceEnabled
+                        ? 'FORCE ENABLED'
+                        : userData.yearlyRecapAccess?.forceDisabled
+                        ? 'FORCE DISABLED'
+                        : 'Campaign Default'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => handleModeration('recap_force_enable', { campaignId: userData.yearlyRecapCampaignId })}
+                      disabled={modifying}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-heading font-bold border transition-colors ${
+                        userData.yearlyRecapAccess?.forceEnabled
+                          ? 'bg-[#2D8A78] text-white border-[#2D8A78]'
+                          : 'bg-[#E4F5EE] text-[#2D8A78] border-[#45BFA8]/30 hover:bg-[#D1EFE2]'
+                      }`}
+                    >
+                      Force Enable
+                    </button>
+                    <button
+                      onClick={() => handleModeration('recap_force_disable', { campaignId: userData.yearlyRecapCampaignId })}
+                      disabled={modifying}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-heading font-bold border transition-colors ${
+                        userData.yearlyRecapAccess?.forceDisabled
+                          ? 'bg-rose-600 text-white border-rose-600'
+                          : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+                      }`}
+                    >
+                      Force Disable
+                    </button>
+                    {userData.yearlyRecapAccess && (
+                      <button
+                        onClick={() => handleModeration('recap_reset', { campaignId: userData.yearlyRecapCampaignId })}
+                        disabled={modifying}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-heading font-bold bg-slate-100 hover:bg-slate-200 text-[#25334A]"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 

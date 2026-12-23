@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import nodemailer from 'nodemailer';
 import { initializeApp, cert, getApps, type App } from 'firebase-admin/app';
-import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 
 export interface VercelRequest extends IncomingMessage {
@@ -1086,6 +1086,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       } catch {}
 
+      let yearlyRecapCampaignId = 'wrapped_2026';
+      let yearlyRecapAccess: { campaignId: string; forceEnabled: boolean | null; forceDisabled: boolean | null } | null = null;
+      try {
+        const recapCfg = await db.collection('appConfig').doc('yearlyRecap').get();
+        if (recapCfg.exists && typeof recapCfg.data()?.campaignId === 'string' && recapCfg.data()?.campaignId.trim()) {
+          yearlyRecapCampaignId = recapCfg.data()!.campaignId.trim();
+        }
+        const accessDoc = await profileDoc.ref.collection('yearlyRecapAccess').doc(yearlyRecapCampaignId).get();
+        if (accessDoc.exists) {
+          const ad = accessDoc.data() || {};
+          yearlyRecapAccess = {
+            campaignId: yearlyRecapCampaignId,
+            forceEnabled: ad.forceEnabled ?? null,
+            forceDisabled: ad.forceDisabled ?? null,
+          };
+        }
+      } catch {}
+
       const avatarInfo = sanitizeAvatar(d);
       return res.status(200).json({
         success: true,
@@ -1113,6 +1131,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           isDeleted: Boolean(d.isDeleted),
           isFrozen: Boolean(d.isFrozen && (!d.frozenUntil || Number(d.frozenUntil) > Date.now())),
           frozenUntil: d.frozenUntil ? Number(d.frozenUntil) : null,
+          yearlyRecapCampaignId,
+          yearlyRecapAccess,
           createdAt: formatTime(d.createdAt || d.updatedAt),
           updatedAt: formatTime(d.updatedAt),
           dailyStats,
@@ -1275,6 +1295,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           facebookTotal: 0,
           snapchatTotal: 0,
           purgedAt: Date.now(),
+        });
+      } else if (action === 'recap_force_enable' || action === 'recap_force_disable' || action === 'recap_reset') {
+        let campaignId = typeof body.campaignId === 'string' ? body.campaignId.trim() : '';
+        if (!campaignId) {
+          const recapCfg = await db.collection('appConfig').doc('yearlyRecap').get();
+          campaignId = (recapCfg.exists && recapCfg.data()?.campaignId) || 'wrapped_2026';
+        }
+        const accessRef = userRef.collection('yearlyRecapAccess').doc(campaignId);
+        if (action === 'recap_reset') {
+          await accessRef.delete();
+          return res.status(200).json({ success: true, uid, action, campaignId, yearlyRecapAccess: null });
+        }
+        const accessPayload = {
+          campaignId,
+          forceEnabled: action === 'recap_force_enable' ? true : null,
+          forceDisabled: action === 'recap_force_disable' ? true : null,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: decodedToken.uid,
+        };
+        await accessRef.set(accessPayload);
+        return res.status(200).json({
+          success: true,
+          uid,
+          action,
+          campaignId,
+          yearlyRecapAccess: {
+            campaignId,
+            forceEnabled: accessPayload.forceEnabled,
+            forceDisabled: accessPayload.forceDisabled,
+          },
         });
       } else {
         return res.status(400).json({ success: false, error: `Invalid moderation action: ${action}` });
@@ -1754,6 +1804,173 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           missingTotalReels,
           anonymousCount,
         },
+      });
+    }
+
+    // ==========================================
+    // 12. YEARLY RECAP (WRAPPED) CAMPAIGN CONFIG
+    // ==========================================
+    if (route === 'yearly-recap') {
+      const recapRef = db.collection('appConfig').doc('yearlyRecap');
+
+      const DEFAULT_START_MS = Date.parse('2026-12-31T00:00:00+05:30');
+      const DEFAULT_END_MS = Date.parse('2027-01-06T00:00:00+05:30');
+      const VALID_SLIDE_KEYS = [
+        'intro',
+        'total_reels',
+        'platform_breakdown',
+        'time_spent',
+        'activity_highlights',
+        'personality',
+        'achievements',
+        'battle_journey',
+        'community_ranking',
+        'summary',
+      ];
+
+      const toMs = (val: any, fallback: number): number => {
+        if (!val) return fallback;
+        if (typeof val === 'number') return val;
+        if (typeof val?.toMillis === 'function') return val.toMillis();
+        const parsed = Date.parse(String(val));
+        return isNaN(parsed) ? fallback : parsed;
+      };
+
+      const computeLiveStatus = (cfg: any): string => {
+        if (cfg.emergencyOff) return 'EMERGENCY OFF';
+        if (!cfg.enabled) return 'DISABLED';
+        const now = Date.now();
+        if (now < cfg.startAtMs) return 'SCHEDULED';
+        if (now >= cfg.endAtMs) return 'EXPIRED';
+        return 'LIVE';
+      };
+
+      if (req.method === 'POST') {
+        const b = req.body || {};
+        const campaignId = String(b.campaignId || '').trim().slice(0, 80);
+        if (!campaignId) {
+          return res.status(400).json({ success: false, error: 'Campaign ID is required.' });
+        }
+
+        const startAtMs = toMs(b.startAtMs ?? b.startAt, DEFAULT_START_MS);
+        const endAtMs = toMs(b.endAtMs ?? b.endAt, DEFAULT_END_MS);
+
+        if (endAtMs <= startAtMs) {
+          return res.status(400).json({ success: false, error: 'End Date & Time must be strictly after Start Date & Time.' });
+        }
+
+        const cleanUidArray = (arr: any): string[] => {
+          if (!Array.isArray(arr)) return [];
+          return Array.from(new Set(arr.map((x) => String(x || '').trim()).filter(Boolean)));
+        };
+
+        const disabledSlides = Array.isArray(b.disabledSlides)
+          ? Array.from(new Set(b.disabledSlides.map((k: any) => String(k).trim()).filter((k: string) => VALID_SLIDE_KEYS.includes(k))))
+          : [];
+
+        const emergencyOff = Boolean(b.emergencyOff);
+        const enabled = emergencyOff ? false : Boolean(b.enabled);
+        const bannerEnabled = emergencyOff ? false : Boolean(b.bannerEnabled);
+
+        const payload = {
+          enabled,
+          emergencyOff,
+          campaignId,
+          year: Number(b.year) || 2026,
+          title: String(b.title || 'Your 2026 Wrapped').trim(),
+          description: String(b.description || '').trim(),
+          introText: String(b.introText || '').trim(),
+          finalMessage: String(b.finalMessage || '').trim(),
+          outroMessage: String(b.outroMessage || '').trim(),
+          musicAssetName: String(b.musicAssetName || 'original_ambient_2026').trim(),
+          startAt: Timestamp.fromMillis(startAtMs),
+          endAt: Timestamp.fromMillis(endAtMs),
+          bannerEnabled,
+          bannerTitle: String(b.bannerTitle || 'Your 2026 Recap is Ready! 🎉').trim(),
+          bannerDescription: String(b.bannerDescription || 'See your year of scrolling, insights and achievements.').trim(),
+          bannerImageUrl: String(b.bannerImageUrl || '').trim(),
+          targetingMode: b.targetingMode === 'SELECTED_ONLY' ? 'SELECTED_ONLY' : 'ALL_ELIGIBLE',
+          allowedUsers: cleanUidArray(b.allowedUsers),
+          excludedUsers: cleanUidArray(b.excludedUsers),
+          disabledSlides,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: decodedToken.uid,
+        };
+
+        await recapRef.set(payload, { merge: true });
+
+        const savedSnap = await recapRef.get();
+        const sd = savedSnap.data() || {};
+        const config = {
+          enabled: Boolean(sd.enabled),
+          emergencyOff: Boolean(sd.emergencyOff),
+          campaignId: sd.campaignId || campaignId,
+          year: Number(sd.year) || 2026,
+          title: sd.title || 'Your 2026 Wrapped',
+          description: sd.description || '',
+          introText: sd.introText || '',
+          finalMessage: sd.finalMessage || '',
+          outroMessage: sd.outroMessage || '',
+          musicAssetName: sd.musicAssetName || 'original_ambient_2026',
+          startAtMs,
+          endAtMs,
+          bannerEnabled: Boolean(sd.bannerEnabled),
+          bannerTitle: sd.bannerTitle || 'Your 2026 Recap is Ready! 🎉',
+          bannerDescription: sd.bannerDescription || 'See your year of scrolling, insights and achievements.',
+          bannerImageUrl: sd.bannerImageUrl || '',
+          targetingMode: sd.targetingMode === 'SELECTED_ONLY' ? 'SELECTED_ONLY' : 'ALL_ELIGIBLE',
+          allowedUsers: Array.isArray(sd.allowedUsers) ? sd.allowedUsers : [],
+          excludedUsers: Array.isArray(sd.excludedUsers) ? sd.excludedUsers : [],
+          disabledSlides: Array.isArray(sd.disabledSlides) ? sd.disabledSlides : [],
+          updatedAt: formatTime(sd.updatedAt) || new Date().toISOString(),
+          updatedBy: sd.updatedBy || decodedToken.uid,
+        };
+
+        return res.status(200).json({
+          success: true,
+          liveStatus: computeLiveStatus(config),
+          adminUid: decodedToken.uid,
+          config,
+        });
+      }
+
+      // GET current yearlyRecap config (or safe defaults if not created yet)
+      const doc = await recapRef.get();
+      const d = doc.exists ? doc.data() || {} : {};
+      const startAtMs = toMs(d.startAt, DEFAULT_START_MS);
+      const endAtMs = toMs(d.endAt, DEFAULT_END_MS);
+
+      const config = {
+        exists: doc.exists,
+        enabled: Boolean(d.enabled ?? false),
+        emergencyOff: Boolean(d.emergencyOff ?? false),
+        campaignId: String(d.campaignId || 'wrapped_2026'),
+        year: Number(d.year) || 2026,
+        title: String(d.title || 'Your 2026 Wrapped'),
+        description: String(d.description || 'A look back at your mindful scrolling journey in 2026.'),
+        introText: String(d.introText || 'Ready to see how you scrolled through 2026?'),
+        finalMessage: String(d.finalMessage || 'Here’s to more mindful moments in 2027!'),
+        outroMessage: String(d.outroMessage || 'Made with ReelCounter • Scroll Smarter. Live Better.'),
+        musicAssetName: String(d.musicAssetName || 'original_ambient_2026'),
+        startAtMs,
+        endAtMs,
+        bannerEnabled: Boolean(d.bannerEnabled ?? false),
+        bannerTitle: String(d.bannerTitle || 'Your 2026 Recap is Ready! 🎉'),
+        bannerDescription: String(d.bannerDescription || 'See your year of scrolling, insights and achievements.'),
+        bannerImageUrl: String(d.bannerImageUrl || ''),
+        targetingMode: d.targetingMode === 'SELECTED_ONLY' ? 'SELECTED_ONLY' : 'ALL_ELIGIBLE',
+        allowedUsers: Array.isArray(d.allowedUsers) ? d.allowedUsers : [],
+        excludedUsers: Array.isArray(d.excludedUsers) ? d.excludedUsers : [],
+        disabledSlides: Array.isArray(d.disabledSlides) ? d.disabledSlides : [],
+        updatedAt: formatTime(d.updatedAt),
+        updatedBy: d.updatedBy || null,
+      };
+
+      return res.status(200).json({
+        success: true,
+        liveStatus: computeLiveStatus(config),
+        adminUid: decodedToken.uid,
+        config,
       });
     }
 

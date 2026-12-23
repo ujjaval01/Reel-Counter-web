@@ -2,7 +2,7 @@ import { useState, useEffect, Component, type ReactNode } from 'react';
 import { 
   LayoutDashboard, Users, Trophy, BarChart3, PieChart, 
   TrendingUp, Activity, Swords, FileText, ShieldCheck, 
-  RefreshCw, LogOut, ArrowLeft, Menu, X, Clock, Lock, Mail
+  RefreshCw, LogOut, ArrowLeft, Menu, X, Clock, Lock, Mail, Gift
 } from 'lucide-react';
 import { useAdminAuth } from './AdminAuthContext';
 import { navigate } from '../../router';
@@ -69,6 +69,7 @@ import BattlesView from './BattlesView';
 import ReportsView from './ReportsView';
 import SystemView from './SystemView';
 import EmailsBroadcastView from './EmailsBroadcastView';
+import YearlyRecapView from './YearlyRecapView';
 
 interface TabItem {
   id: string;
@@ -81,6 +82,7 @@ const TABS: TabItem[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'High-level metrics, active scrollers, and platform overview' },
   { id: 'users', label: 'User Directory', icon: Users, description: 'Searchable roster of registered scrollers with full profile drilldown' },
   { id: 'emails', label: 'Emails & Notify', icon: Mail, description: 'View all user emails and send 1-click email or notification broadcasts' },
+  { id: 'yearly-recap', label: 'Yearly Recap', icon: Gift, description: 'Control 2026 Wrapped campaign, schedule, targeting & slides' },
   { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, description: 'Global and timeframe-based rankings of top reel scrollers' },
   { id: 'reels', label: 'Reel Analytics', icon: BarChart3, description: 'Detailed volume analysis, daily averages, and distribution trends' },
   { id: 'platforms', label: 'Platform Share', icon: PieChart, description: 'Instagram, YouTube Shorts, Facebook, and Snapchat comparison' },
@@ -320,6 +322,12 @@ export default function AdminLayout() {
               <EmailsBroadcastView 
                 cache={tabCache['emails']} 
                 setCache={(d) => updateTabCache('emails', d)} 
+              />
+            )}
+            {activeTab === 'yearly-recap' && (
+              <YearlyRecapView 
+                cache={tabCache['yearly-recap']} 
+                setCache={(d) => updateTabCache('yearly-recap', d)} 
               />
             )}
             {activeTab === 'leaderboard' && (
